@@ -6,14 +6,9 @@ import com.englishplatform.domain.audit.AuditLogRepository
 import com.englishplatform.infrastructure.persistence.entity.AuditLogEntity
 import com.fasterxml.jackson.core.type.TypeReference
 import com.fasterxml.jackson.databind.ObjectMapper
-import io.quarkus.hibernate.orm.panache.kotlin.PanacheRepositoryBase
 import io.quarkus.panache.common.Page
 import io.quarkus.panache.common.Sort
 import jakarta.enterprise.context.ApplicationScoped
-import java.util.UUID
-
-@ApplicationScoped
-class AuditLogPanacheDao : PanacheRepositoryBase<AuditLogEntity, UUID>
 
 @ApplicationScoped
 class AuditLogRepositoryAdapter(

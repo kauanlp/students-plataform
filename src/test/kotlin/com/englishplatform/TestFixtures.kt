@@ -1,10 +1,6 @@
 package com.englishplatform
 
-import com.englishplatform.domain.shared.ClockPort
-import com.englishplatform.domain.shared.DomainEvent
-import com.englishplatform.domain.shared.DomainEventPublisher
 import com.englishplatform.domain.shared.Money
-import com.englishplatform.domain.shared.TransactionRunner
 import com.englishplatform.domain.student.CefrLevel
 import com.englishplatform.domain.student.ContractStatus
 import com.englishplatform.domain.student.ContractType
@@ -16,21 +12,6 @@ import com.englishplatform.domain.student.StudentStatus
 import java.time.Instant
 import java.time.ZoneId
 import java.util.UUID
-
-class FixedClock(var current: Instant = Instant.parse("2026-06-01T12:00:00Z")) : ClockPort {
-    override fun now(): Instant = current
-}
-
-object NoopTransactionRunner : TransactionRunner {
-    override fun <T> inTransaction(block: () -> T): T = block()
-}
-
-class RecordingEventPublisher : DomainEventPublisher {
-    val events = mutableListOf<DomainEvent>()
-    override fun publish(event: DomainEvent) {
-        events += event
-    }
-}
 
 object TestFixtures {
     val DEFAULT_NOW: Instant = Instant.parse("2026-06-01T12:00:00Z")

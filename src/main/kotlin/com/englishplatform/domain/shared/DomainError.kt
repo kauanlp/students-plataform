@@ -56,35 +56,3 @@ sealed interface DomainError {
         override val code: String = "DUPLICATE_OPERATION"
     }
 }
-
-sealed interface DomainResult<out T> {
-    data class Success<T>(val value: T) : DomainResult<T>
-    data class Failure(val error: DomainError) : DomainResult<Nothing>
-
-    val isSuccess: Boolean get() = this is Success
-    val isFailure: Boolean get() = this is Failure
-
-    fun getOrNull(): T? = when (this) {
-        is Success -> value
-        is Failure -> null
-    }
-
-    fun errorOrNull(): DomainError? = when (this) {
-        is Success -> null
-        is Failure -> error
-    }
-}
-
-inline fun <T, R> DomainResult<T>.map(transform: (T) -> R): DomainResult<R> = when (this) {
-    is DomainResult.Success -> DomainResult.Success(transform(value))
-    is DomainResult.Failure -> this
-}
-
-inline fun <T, R> DomainResult<T>.flatMap(transform: (T) -> DomainResult<R>): DomainResult<R> = when (this) {
-    is DomainResult.Success -> transform(value)
-    is DomainResult.Failure -> this
-}
-
-fun <T> T.asSuccess(): DomainResult<T> = DomainResult.Success(this)
-
-fun DomainError.asFailure(): DomainResult<Nothing> = DomainResult.Failure(this)

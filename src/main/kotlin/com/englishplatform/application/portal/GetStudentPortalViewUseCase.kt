@@ -1,36 +1,18 @@
 package com.englishplatform.application.portal
 
-import com.englishplatform.domain.audit.AuditAction
-import com.englishplatform.domain.audit.AuditLogEntry
-import com.englishplatform.domain.audit.AuditLogRepository
-import com.englishplatform.domain.billing.Invoice
 import com.englishplatform.domain.billing.InvoiceRepository
-import com.englishplatform.domain.curriculum.LessonAssignment
 import com.englishplatform.domain.curriculum.LessonAssignmentRepository
-import com.englishplatform.domain.curriculum.Material
 import com.englishplatform.domain.curriculum.MaterialRepository
 import com.englishplatform.domain.scheduling.LessonRepository
-import com.englishplatform.domain.scheduling.LessonSession
 import com.englishplatform.domain.shared.ClockPort
 import com.englishplatform.domain.shared.DomainError
 import com.englishplatform.domain.shared.DomainResult
 import com.englishplatform.domain.shared.asFailure
 import com.englishplatform.domain.shared.asSuccess
 import com.englishplatform.domain.student.ContractRepository
-import com.englishplatform.domain.student.EnrollmentContract
 import com.englishplatform.domain.student.Student
 import com.englishplatform.domain.student.StudentRepository
 import java.util.UUID
-
-data class StudentPortalView(
-    val student: Student,
-    val upcomingLessons: List<LessonSession>,
-    val assignments: List<LessonAssignment>,
-    val materials: List<Material>,
-    val activeContracts: List<EnrollmentContract>,
-    val totalRemainingCredits: Int,
-    val financialHistory: List<Invoice>,
-)
 
 class GetStudentPortalViewUseCase(
     private val studentRepository: StudentRepository,
@@ -68,14 +50,4 @@ class GetStudentPortalViewUseCase(
             financialHistory = invoices,
         ).asSuccess()
     }
-}
-
-class QueryAuditLogsUseCase(
-    private val auditLogRepository: AuditLogRepository,
-) {
-    fun recent(action: AuditAction?, limit: Int): List<AuditLogEntry> =
-        auditLogRepository.findRecent(action, limit)
-
-    fun byEntity(entityId: String): List<AuditLogEntry> =
-        auditLogRepository.findByEntityId(entityId)
 }

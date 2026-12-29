@@ -5,7 +5,6 @@ import com.englishplatform.application.student.AddStudentNoteUseCase
 import com.englishplatform.application.student.CreateContractUseCase
 import com.englishplatform.application.student.GetStudentDetailsUseCase
 import com.englishplatform.application.student.ListStudentContractsUseCase
-import com.englishplatform.application.student.ManageClassGroupUseCase
 import com.englishplatform.application.student.RegisterStudentCommand
 import com.englishplatform.application.student.RegisterStudentUseCase
 import com.englishplatform.application.student.UpdateStudentStatusUseCase
@@ -98,30 +97,4 @@ class StudentResource(
     fun listContracts(@PathParam("id") id: UUID): Response =
         listStudentContractsUseCase.execute(id)
             .toHttpResponse { contracts -> contracts.map(StudentWebMapper::toResponse) }
-}
-
-@Path("/api/v1/class-groups")
-@Consumes(MediaType.APPLICATION_JSON)
-@Produces(MediaType.APPLICATION_JSON)
-class ClassGroupResource(
-    private val manageClassGroupUseCase: ManageClassGroupUseCase,
-) {
-    @POST
-    fun create(@Valid request: CreateClassGroupRequest): Response =
-        manageClassGroupUseCase.createGroup(
-            name = request.name,
-            cefrLevel = request.cefrLevel,
-            channel = request.channel,
-            maxStudents = request.maxStudents,
-            initialStudentIds = request.initialStudentIds,
-        ).toHttpResponse(Response.Status.CREATED, StudentWebMapper::toResponse)
-
-    @POST
-    @Path("/{id}/members")
-    fun addMember(
-        @PathParam("id") id: UUID,
-        @Valid request: AddGroupMemberRequest,
-    ): Response =
-        manageClassGroupUseCase.addStudentToGroup(id, request.studentId)
-            .toHttpResponse(Response.Status.OK, StudentWebMapper::toResponse)
 }
