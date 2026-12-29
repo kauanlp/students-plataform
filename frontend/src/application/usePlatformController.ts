@@ -18,6 +18,7 @@ import type {
   CancelLessonInput,
   CreateContractInput,
   GenerateInvoiceInput,
+  ListInvoicesFilters,
   PayInvoiceInput,
   PlatformApiPort,
   RecordAssessmentInput,
@@ -57,8 +58,11 @@ export function usePlatformController(teacherTimeZone = 'America/Sao_Paulo') {
   const [assignments, setAssignments] = useState<LessonAssignment[]>([]);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [revenue, setRevenue] = useState<MonthlyRevenueSummary | null>(null);
+  const [billingMonth, setBillingMonth] = useState<string>(() => currentYearMonth(teacherTimeZone));
   const [savingLessonIds, setSavingLessonIds] = useState<Set<string>>(new Set());
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const loadSeqRef = useRef(0);
+  const loadedRangeRef = useRef<{ fromUtc: string; toUtc: string } | null>(null);
 
   const pushToast = useCallback((kind: ToastMessage['kind'], title: string, detail?: string) => {
     const id = crypto.randomUUID();
@@ -86,6 +90,7 @@ export function usePlatformController(teacherTimeZone = 'America/Sao_Paulo') {
   );
 
   const loadAll = useCallback(async () => {
+    const seq = ++loadSeqRef.current;
     setLoading(true);
     try {
       const todayKey = getZonedParts(new Date(), teacherTimeZone).dateKey;
@@ -93,16 +98,22 @@ export function usePlatformController(teacherTimeZone = 'America/Sao_Paulo') {
       const toUtc = `${addDaysToDateKey(todayKey, 65)}T23:59:59Z`;
       const month = currentYearMonth(teacherTimeZone);
 
-      const [studentList, lessonList, materialList, rev] = await Promise.all([
+      const [studentList, lessonList, materialList, invoiceList, rev] = await Promise.all([
         api.listStudents(),
         api.listLessons(fromUtc, toUtc),
         api.listMaterials(),
+        api.listInvoices({ month }),
         api.getMonthlyRevenue(month, 'BRL'),
       ]);
 
+      if (seq !== loadSeqRef.current) return;
+
+      loadedRangeRef.current = { fromUtc, toUtc };
+      setBillingMonth(month);
       setStudents(studentList);
       setLessons(lessonList);
       setMaterials(materialList);
+      setInvoices(invoiceList);
       setRevenue(rev);
 
       const [contractLists, portalLists] = await Promise.all([
@@ -110,19 +121,51 @@ export function usePlatformController(teacherTimeZone = 'America/Sao_Paulo') {
         Promise.all(studentList.map((s) => api.getStudentPortal(s.id).catch(() => null))),
       ]);
 
+      if (seq !== loadSeqRef.current) return;
+
       setContracts(contractLists.flat());
       setAssignments(portalLists.flatMap((p) => p?.assignments ?? []));
-      setInvoices(portalLists.flatMap((p) => p?.financialHistory ?? []));
     } catch (err) {
+      if (seq !== loadSeqRef.current) return;
+      loadedRangeRef.current = null;
+      setStudents([]);
+      setContracts([]);
+      setLessons([]);
+      setMaterials([]);
+      setAssignments([]);
+      setInvoices([]);
+      setRevenue(null);
       reportError(err, 'Erro ao carregar dados da plataforma');
     } finally {
-      setLoading(false);
+      if (seq === loadSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, [api, reportError, teacherTimeZone]);
 
   useEffect(() => {
     void loadAll();
+    return () => {
+      loadSeqRef.current += 1;
+    };
   }, [loadAll]);
+
+  const loadLessonsForRange = useCallback(
+    async (fromUtc: string, toUtc: string) => {
+      const current = loadedRangeRef.current;
+      if (current && fromUtc >= current.fromUtc && toUtc <= current.toUtc) return;
+      const expandedFrom = current && current.fromUtc < fromUtc ? current.fromUtc : fromUtc;
+      const expandedTo = current && current.toUtc > toUtc ? current.toUtc : toUtc;
+      try {
+        const fetched = await api.listLessons(expandedFrom, expandedTo);
+        loadedRangeRef.current = { fromUtc: expandedFrom, toUtc: expandedTo };
+        setLessons(fetched);
+      } catch (err) {
+        reportError(err, 'Erro ao carregar aulas do período');
+      }
+    },
+    [api, reportError],
+  );
 
   /**
    * Reagendamento OTIMISTA:
@@ -133,7 +176,6 @@ export function usePlatformController(teacherTimeZone = 'America/Sao_Paulo') {
    */
   const rescheduleLessonOptimistic = useCallback(
     async (input: RescheduleLessonInput): Promise<boolean> => {
-      const previousSnapshot = lessons;
       const original = lessons.find((l) => l.id === input.lessonId);
       if (!original) return false;
 
@@ -163,8 +205,8 @@ export function usePlatformController(teacherTimeZone = 'America/Sao_Paulo') {
         pushToast('success', 'Aula reagendada', 'Horário sincronizado em UTC com o servidor.');
         return true;
       } catch (err) {
-        // Rollback automático
-        setLessons(previousSnapshot);
+        // Rollback apenas da aula afetada (QA-10)
+        setLessons((prev) => prev.map((l) => (l.id === original.id ? original : l)));
         reportError(err, 'Reagendamento desfeito');
         return false;
       } finally {
@@ -255,15 +297,74 @@ export function usePlatformController(teacherTimeZone = 'America/Sao_Paulo') {
     [api, pushToast, reportError],
   );
 
+  const refreshRevenue = useCallback(
+    async (month?: string) => {
+      const targetMonth = month ?? billingMonth;
+      const rev = await api.getMonthlyRevenue(targetMonth, 'BRL');
+      setRevenue(rev);
+    },
+    [api, billingMonth],
+  );
+
+  const loadInvoices = useCallback(
+    async (filters?: ListInvoicesFilters) => {
+      const targetMonth = filters?.month ?? billingMonth;
+      try {
+        const [invoiceList, rev] = await Promise.all([
+          api.listInvoices({ ...filters, month: filters?.month }),
+          api.getMonthlyRevenue(targetMonth, 'BRL'),
+        ]);
+        setBillingMonth(targetMonth);
+        setInvoices(invoiceList);
+        setRevenue(rev);
+      } catch (err) {
+        reportError(err, 'Erro ao carregar faturas');
+      }
+    },
+    [api, billingMonth, reportError],
+  );
+
   const createContract = useCallback(
-    async (studentId: string, input: CreateContractInput) => {
+    async (
+      studentId: string,
+      input: CreateContractInput,
+      options?: { generateInvoiceNow?: boolean; referenceMonth?: string; customDueDate?: string; customDescription?: string },
+    ) => {
       try {
         const ct = await api.createContract(studentId, input);
         setContracts((prev) => [ct, ...prev]);
-        pushToast('success', 'Contrato adicionado');
+        if (options?.generateInvoiceNow) {
+          const refMonth = options.referenceMonth ?? billingMonth;
+          const inv = await api.generateInvoice({
+            contractId: ct.id,
+            referenceMonth: refMonth,
+            customDueDate: options.customDueDate,
+            customDescription: options.customDescription,
+          });
+          setInvoices((prev) => [inv, ...prev]);
+          await refreshRevenue(refMonth);
+          pushToast('success', 'Contrato e cobrança criados');
+        } else {
+          pushToast('success', 'Contrato adicionado');
+        }
         return ct;
       } catch (err) {
         reportError(err, 'Erro ao criar contrato');
+        return null;
+      }
+    },
+    [api, billingMonth, pushToast, refreshRevenue, reportError],
+  );
+
+  const adjustCredits = useCallback(
+    async (contractId: string, delta: number, reason: string) => {
+      try {
+        const updated = await api.adjustCredits(contractId, delta, reason);
+        setContracts((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
+        pushToast('success', 'Saldo de créditos atualizado', `${delta > 0 ? '+' : ''}${delta} cr.`);
+        return updated;
+      } catch (err) {
+        reportError(err, 'Erro ao ajustar créditos');
         return null;
       }
     },
@@ -350,20 +451,17 @@ export function usePlatformController(teacherTimeZone = 'America/Sao_Paulo') {
     [api],
   );
 
-  const refreshRevenue = useCallback(async () => {
-    const rev = await api.getMonthlyRevenue(currentYearMonth(teacherTimeZone), 'BRL');
-    setRevenue(rev);
-  }, [api, teacherTimeZone]);
-
   const generateInvoice = useCallback(
     async (input: GenerateInvoiceInput) => {
       try {
         const inv = await api.generateInvoice(input);
         setInvoices((prev) => [inv, ...prev]);
-        await refreshRevenue();
+        await refreshRevenue(input.referenceMonth);
         pushToast('success', 'Cobrança gerada');
+        return inv;
       } catch (err) {
         reportError(err, 'Erro ao gerar cobrança');
+        return null;
       }
     },
     [api, pushToast, refreshRevenue, reportError],
@@ -423,10 +521,13 @@ export function usePlatformController(teacherTimeZone = 'America/Sao_Paulo') {
     assignments,
     invoices,
     revenue,
+    billingMonth,
     savingLessonIds,
     toasts,
     dismissToast,
     reload: loadAll,
+    loadLessonsForRange,
+    loadInvoices,
     rescheduleLessonOptimistic,
     scheduleLesson,
     cancelLesson,
@@ -434,6 +535,7 @@ export function usePlatformController(teacherTimeZone = 'America/Sao_Paulo') {
     registerStudent,
     updateStudentStatus,
     createContract,
+    adjustCredits,
     registerMaterial,
     assignHomework,
     submitHomework,
