@@ -1,0 +1,75 @@
+/* Design System Tokens — Tema Claro / Bege, Areia, Marfim e Linho (WCAG AA) */
+:root {
+  /* Superfícies quentes */
+  --bg-canvas: #f5f0e8;        /* Bege claro principal */
+  --bg-sidebar: #efe7da;       /* Areia suave para navegação */
+  --bg-surface: #fbf8f3;       /* Marfim para cards e drawers */
+  --bg-elevated: #fffdf9;      /* Branco quente para modais/popovers */
+  --bg-linen: #ece3d5;         /* Linho para hover/cabeçalhos sutis */
+  --bg-slot-off: #eee8dd;      /* Horário fora da janela do professor */
+
+  /* Bordas sutis */
+  --border-subtle: #e2d8c8;
+  --border-default: #d4c6b0;
+  --border-strong: #b9a68a;
+
+  /* Tipografia — Grafite / Carvão (contraste >= 7:1 sobre marfim/bege) */
+  --text-primary: #2a2622;
+  --text-secondary: #564e44;
+  --text-muted: #6f6559;       /* >= 4.5:1 sobre #fbf8f3 */
+  --text-on-accent: #fbf8f3;
+
+  /* Acentos discretos e orgânicos */
+  --accent-primary: #6b5344;       /* Cacau / Espresso suave */
+  --accent-primary-hover: #564135;
+  --accent-soft: #e8ddd0;
+
+  /* Status de aula / financeiro (tons terrosos de alto contraste) */
+  --status-scheduled-bg: #e7ede5;
+  --status-scheduled-border: #8fa389;
+  --status-scheduled-text: #2f462b;
+
+  --status-completed-bg: #e4e9ee;
+  --status-completed-border: #8798a8;
+  --status-completed-text: #2b3e4f;
+
+  --status-warning-bg: #f6ebd4;
+  --status-warning-border: #c9a15a;
+  --status-warning-text: #614514;
+
+  --status-danger-bg: #f4e1de;
+  --status-danger-border: #c27d73;
+  --status-danger-text: #6e2720;
+
+  --status-neutral-bg: #ece6dc;
+  --status-neutral-border: #b8aa96;
+  --status-neutral-text: #4a433a;
+
+  /* Cores discretas por nível CEFR */
+  --cefr-a-bg: #ede8dc;
+  --cefr-a-text: #564a2e;
+  --cefr-b-bg: #e2ebe6;
+  --cefr-b-text: #284c3a;
+  --cefr-c-bg: #e5e4ee;
+  --cefr-c-text: #363259;
+
+  /* Espaçamento, raios e sombras */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+  --radius-full: 999px;
+
+  --shadow-xs: 0 1px 2px rgba(42, 38, 34, 0.05);
+  --shadow-sm: 0 2px 8px rgba(42, 38, 34, 0.06);
+  --shadow-md: 0 8px 24px rgba(42, 38, 34, 0.10);
+  --shadow-lg: 0 16px 40px rgba(42, 38, 34, 0.16);
+
+  /* Fontes */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-serif: 'Newsreader', Georgia, serif;
+
+  /* Layout */
+  --sidebar-width: 244px;
+  --topbar-height: 64px;
+}
