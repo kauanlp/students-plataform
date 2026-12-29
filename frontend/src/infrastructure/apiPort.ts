@@ -114,6 +114,14 @@ export interface PayInvoiceInput {
   idempotencyKey?: string;
 }
 
+export type StorageCategory = 'MATERIALS' | 'PAYMENT_PROOFS' | 'ATTACHMENTS';
+
+export interface UploadedAsset {
+  objectKey: string;
+  resourceUrl: string;
+  contentType: string;
+}
+
 /**
  * DIP Port: Hooks e componentes consomem apenas esta abstração.
  */
@@ -154,4 +162,7 @@ export interface PlatformApiPort {
 
   // Portal
   getStudentPortal(studentId: string): Promise<StudentPortalView>;
+
+  // Storage (Amazon S3 Presigned Upload)
+  uploadFile(category: StorageCategory, file: File): Promise<UploadedAsset>;
 }

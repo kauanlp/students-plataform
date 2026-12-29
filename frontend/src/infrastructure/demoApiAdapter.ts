@@ -35,6 +35,8 @@ import type {
   RegisterStudentInput,
   RescheduleLessonInput,
   ScheduleLessonInput,
+  StorageCategory,
+  UploadedAsset,
 } from './apiPort';
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -883,5 +885,32 @@ export class InMemoryDemoApiAdapter implements PlatformApiPort {
       totalRemainingCredits: activeContracts.filter((c) => c.type !== 'MONTHLY_FIXED').reduce((s, c) => s + c.remainingCredits, 0),
       financialHistory: this.invoices.filter((i) => i.studentId === studentId),
     };
+  }
+
+  async uploadFile(category: StorageCategory, file: File): Promise<UploadedAsset> {
+    await delay(180);
+    const maxBytes = 25 * 1024 * 1024;
+    if (file.size <= 0 || file.size > maxBytes) {
+      throw new DomainApiError({
+        status: 400,
+        code: 'VALIDATION_ERROR',
+        message: 'O arquivo deve ter entre 1 byte e 25 MB.',
+      });
+    }
+    const contentType = file.type || 'application/pdf';
+    const folder =
+      category === 'MATERIALS'
+        ? 'materials'
+        : category === 'PAYMENT_PROOFS'
+          ? 'payment-proofs'
+          : 'attachments';
+    const safeName = file.name.replace(/[^A-Za-z0-9._-]+/g, '-');
+    const ym = currentYearMonth(this.teacherTz);
+    const objectKey = `${folder}/${ym}/${uid()}-${safeName}`;
+    const resourceUrl =
+      typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function'
+        ? URL.createObjectURL(file)
+        : `https://my-english-studio-assets.s3.amazonaws.com/${objectKey}`;
+    return { objectKey, resourceUrl, contentType };
   }
 }

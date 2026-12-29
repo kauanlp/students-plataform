@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ExternalLink, Plus, X } from 'lucide-react';
+import { ExternalLink, Plus, Upload, X } from 'lucide-react';
 import type { PlatformController } from '@/application/usePlatformController';
 import { INVOICE_STATUS_META } from '@/domain/badges';
 import type { Invoice, InvoiceStatus } from '@/domain/models';
@@ -19,6 +19,7 @@ export function BillingView({ controller }: { controller: PlatformController }) 
     payInvoice,
     waiveInvoice,
     refundInvoice,
+    uploadFile,
   } = controller;
 
   const [monthFilter, setMonthFilter] = useState<string>(billingMonth);
@@ -39,6 +40,7 @@ export function BillingView({ controller }: { controller: PlatformController }) 
   } | null>(null);
   const [proofUrl, setProofUrl] = useState('');
   const [actionNotes, setActionNotes] = useState('');
+  const [uploadingProof, setUploadingProof] = useState(false);
 
   useEffect(() => {
     setMonthFilter(billingMonth);
@@ -368,11 +370,33 @@ export function BillingView({ controller }: { controller: PlatformController }) 
               </p>
               {actionModal.mode === 'pay' && (
                 <div className="field">
-                  <label htmlFor="inv-proof">URL do comprovante (opcional)</label>
+                  <div className="row-between">
+                    <label htmlFor="inv-proof">Comprovante (URL ou upload S3)</label>
+                    <label className="btn btn-sm" style={{ cursor: uploadingProof ? 'wait' : 'pointer' }}>
+                      <Upload size={13} /> {uploadingProof ? 'Enviando ao S3…' : 'Anexar no S3'}
+                      <input
+                        type="file"
+                        accept=".pdf,image/*"
+                        style={{ display: 'none' }}
+                        disabled={uploadingProof}
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          e.target.value = '';
+                          if (!file) return;
+                          setUploadingProof(true);
+                          const uploaded = await uploadFile('PAYMENT_PROOFS', file);
+                          setUploadingProof(false);
+                          if (uploaded) {
+                            setProofUrl(uploaded.resourceUrl);
+                          }
+                        }}
+                      />
+                    </label>
+                  </div>
                   <input
                     id="inv-proof"
                     className="input"
-                    placeholder="https://..."
+                    placeholder="https://... ou anexe PDF/imagem no S3"
                     value={proofUrl}
                     onChange={(e) => setProofUrl(e.target.value)}
                   />

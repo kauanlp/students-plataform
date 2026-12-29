@@ -25,7 +25,23 @@ import type {
   RegisterStudentInput,
   RescheduleLessonInput,
   ScheduleLessonInput,
+  StorageCategory,
+  UploadedAsset,
 } from './apiPort';
+
+interface PresignedUploadTicketDto {
+  objectKey: string;
+  uploadUrl: string;
+  resourceUrl: string;
+  contentType: string;
+  expiresAt: string;
+}
+
+export function resolveConfiguredApiBaseUrl(): string {
+  const configured = import.meta.env.VITE_API_BASE_URL?.trim();
+  if (!configured) return '/api/v1';
+  return configured.replace(/\/+$/, '');
+}
 
 interface RawApiError {
   code?: string;
@@ -41,7 +57,7 @@ export class HttpPlatformApiAdapter implements PlatformApiPort {
   private readonly baseUrl: string;
   private readonly teacherTimeZone: string;
 
-  constructor(baseUrl = '/api/v1', teacherTimeZone = 'America/Sao_Paulo') {
+  constructor(baseUrl = resolveConfiguredApiBaseUrl(), teacherTimeZone = 'America/Sao_Paulo') {
     this.baseUrl = baseUrl;
     this.teacherTimeZone = teacherTimeZone;
   }
@@ -237,5 +253,40 @@ export class HttpPlatformApiAdapter implements PlatformApiPort {
 
   getStudentPortal(studentId: string): Promise<StudentPortalView> {
     return this.request(`/portal/students/${studentId}`);
+  }
+
+  async uploadFile(category: StorageCategory, file: File): Promise<UploadedAsset> {
+    const contentType = file.type || 'application/octet-stream';
+    const ticket = await this.request<PresignedUploadTicketDto>('/storage/presigned-upload', {
+      method: 'POST',
+      body: JSON.stringify({
+        category,
+        fileName: file.name,
+        contentType,
+        fileSizeBytes: file.size,
+      }),
+    });
+
+    const uploadResponse = await fetch(ticket.uploadUrl, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': ticket.contentType,
+      },
+      body: file,
+    });
+
+    if (!uploadResponse.ok) {
+      throw new DomainApiError({
+        status: uploadResponse.status,
+        code: 'S3_UPLOAD_FAILED',
+        message: `Falha ao enviar arquivo ao Amazon S3 (${uploadResponse.status}).`,
+      });
+    }
+
+    return {
+      objectKey: ticket.objectKey,
+      resourceUrl: ticket.resourceUrl,
+      contentType: ticket.contentType,
+    };
   }
 }

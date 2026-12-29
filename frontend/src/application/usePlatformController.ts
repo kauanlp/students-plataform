@@ -27,9 +27,23 @@ import type {
   RegisterStudentInput,
   RescheduleLessonInput,
   ScheduleLessonInput,
+  StorageCategory,
+  UploadedAsset,
 } from '@/infrastructure/apiPort';
-import { HttpPlatformApiAdapter } from '@/infrastructure/httpApiAdapter';
+import { HttpPlatformApiAdapter, resolveConfiguredApiBaseUrl } from '@/infrastructure/httpApiAdapter';
 import { InMemoryDemoApiAdapter } from '@/infrastructure/demoApiAdapter';
+
+function resolveInitialApiMode(): 'demo' | 'http' {
+  const explicitMode = import.meta.env.VITE_DEFAULT_API_MODE;
+  if (explicitMode === 'http' || explicitMode === 'demo') {
+    return explicitMode;
+  }
+  const configuredUrl = import.meta.env.VITE_API_BASE_URL?.trim();
+  if (configuredUrl && /^https?:\/\//i.test(configuredUrl)) {
+    return 'http';
+  }
+  return 'demo';
+}
 
 export interface ToastMessage {
   id: string;
@@ -38,15 +52,20 @@ export interface ToastMessage {
   detail?: string;
 }
 
-export function usePlatformController(teacherTimeZone = 'America/Sao_Paulo') {
-  const [apiMode, setApiMode] = useState<'demo' | 'http'>('demo');
+export function usePlatformController(
+  teacherTimeZone = import.meta.env.VITE_TEACHER_TIMEZONE?.trim() || 'America/Sao_Paulo',
+) {
+  const [apiMode, setApiMode] = useState<'demo' | 'http'>(resolveInitialApiMode);
   const demoAdapterRef = useRef<InMemoryDemoApiAdapter | null>(null);
   if (!demoAdapterRef.current) {
     demoAdapterRef.current = new InMemoryDemoApiAdapter();
   }
 
   const api: PlatformApiPort = useMemo(
-    () => (apiMode === 'http' ? new HttpPlatformApiAdapter('/api/v1', teacherTimeZone) : demoAdapterRef.current!),
+    () =>
+      apiMode === 'http'
+        ? new HttpPlatformApiAdapter(resolveConfiguredApiBaseUrl(), teacherTimeZone)
+        : demoAdapterRef.current!,
     [apiMode, teacherTimeZone],
   );
 
@@ -509,6 +528,20 @@ export function usePlatformController(teacherTimeZone = 'America/Sao_Paulo') {
     [api, pushToast, refreshRevenue, reportError],
   );
 
+  const uploadFile = useCallback(
+    async (category: StorageCategory, file: File): Promise<UploadedAsset | null> => {
+      try {
+        const uploaded = await api.uploadFile(category, file);
+        pushToast('success', 'Arquivo enviado ao S3', file.name);
+        return uploaded;
+      } catch (err) {
+        reportError(err, 'Erro ao enviar arquivo');
+        return null;
+      }
+    },
+    [api, pushToast, reportError],
+  );
+
   return {
     apiMode,
     setApiMode,
@@ -547,6 +580,7 @@ export function usePlatformController(teacherTimeZone = 'America/Sao_Paulo') {
     payInvoice,
     waiveInvoice,
     refundInvoice,
+    uploadFile,
   };
 }
 
