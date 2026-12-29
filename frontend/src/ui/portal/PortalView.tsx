@@ -17,12 +17,32 @@ export function PortalView({ controller }: { controller: PlatformController }) {
   const [portal, setPortal] = useState<StudentPortalView | null>(null);
 
   useEffect(() => {
-    if (!selectedId && students[0]) setSelectedId(students[0].id);
+    if (students.length === 0) {
+      if (selectedId) setSelectedId('');
+      setPortal(null);
+      return;
+    }
+    if (!selectedId || !students.some((s) => s.id === selectedId)) {
+      setSelectedId(students[0]!.id);
+    }
   }, [students, selectedId]);
 
   useEffect(() => {
-    if (!selectedId) return;
-    void getStudentPortal(selectedId).then(setPortal).catch(() => setPortal(null));
+    if (!selectedId) {
+      setPortal(null);
+      return;
+    }
+    let cancelled = false;
+    void getStudentPortal(selectedId)
+      .then((res) => {
+        if (!cancelled) setPortal(res);
+      })
+      .catch(() => {
+        if (!cancelled) setPortal(null);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [selectedId, getStudentPortal]);
 
   return (
