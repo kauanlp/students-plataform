@@ -23,6 +23,7 @@
         <failsafe-plugin.version>3.5.0</failsafe-plugin.version>
         <mockk.version>1.13.13</mockk.version>
         <embedded-postgres.version>2.1.0</embedded-postgres.version>
+        <aws-sdk.version>2.28.29</aws-sdk.version>
     </properties>
 
     <dependencyManagement>
@@ -92,6 +93,18 @@
         <dependency>
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-smallrye-openapi</artifactId>
+        </dependency>
+
+        <!-- AWS S3 Storage Adapter (Presigned URLs for materials & payment proofs) -->
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>s3</artifactId>
+            <version>${aws-sdk.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>url-connection-client</artifactId>
+            <version>${aws-sdk.version}</version>
         </dependency>
 
         <!-- Testing -->
