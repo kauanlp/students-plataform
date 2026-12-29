@@ -72,6 +72,12 @@ object TimezoneResolver {
     }
 }
 
+object ActorResolver {
+    const val DEFAULT_ACTOR = "teacher"
+    fun resolve(actorHeader: String?): String =
+        actorHeader?.trim()?.takeIf { it.isNotEmpty() } ?: DEFAULT_ACTOR
+}
+
 @Provider
 class ConstraintViolationExceptionMapper : ExceptionMapper<ConstraintViolationException> {
     override fun toResponse(exception: ConstraintViolationException): Response {
