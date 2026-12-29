@@ -12,7 +12,7 @@ import jakarta.transaction.Transactional
 import java.time.Instant
 import java.util.Optional
 
-@ConfigMapping(prefix = "platform")
+@ConfigMapping(prefix = "englishplatform")
 interface PlatformConfig {
     @WithDefault("America/Sao_Paulo")
     fun teacherTimezone(): String
