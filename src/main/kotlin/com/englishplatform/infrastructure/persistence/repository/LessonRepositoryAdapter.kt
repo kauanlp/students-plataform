@@ -4,16 +4,11 @@ import com.englishplatform.domain.scheduling.LessonRepository
 import com.englishplatform.domain.scheduling.LessonSession
 import com.englishplatform.domain.scheduling.LessonStatus
 import com.englishplatform.domain.shared.TimeInterval
-import com.englishplatform.infrastructure.persistence.entity.LessonSessionEntity
 import com.englishplatform.infrastructure.persistence.mapper.SchedulingPersistenceMapper
-import io.quarkus.hibernate.orm.panache.kotlin.PanacheRepositoryBase
 import io.quarkus.panache.common.Sort
 import jakarta.enterprise.context.ApplicationScoped
 import java.time.Instant
 import java.util.UUID
-
-@ApplicationScoped
-class LessonSessionPanacheDao : PanacheRepositoryBase<LessonSessionEntity, UUID>
 
 @ApplicationScoped
 class LessonRepositoryAdapter(

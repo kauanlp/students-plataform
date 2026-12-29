@@ -5,7 +5,6 @@ import com.englishplatform.application.billing.GenerateInvoiceUseCase
 import com.englishplatform.application.billing.GetMonthlyRevenueReportUseCase
 import com.englishplatform.application.billing.ManageInvoiceLifecycleUseCase
 import com.englishplatform.application.billing.SettleInvoiceUseCase
-import com.englishplatform.domain.billing.CreditLedgerEntry
 import com.englishplatform.domain.billing.CreditLedgerRepository
 import com.englishplatform.domain.billing.CreditPackageBillingStrategy
 import com.englishplatform.domain.billing.IdempotencyRepository
@@ -13,15 +12,11 @@ import com.englishplatform.domain.billing.InvoiceFactory
 import com.englishplatform.domain.billing.InvoiceRepository
 import com.englishplatform.domain.billing.MonthlyFixedBillingStrategy
 import com.englishplatform.domain.shared.ClockPort
-import com.englishplatform.domain.shared.CreditBalanceAdjustedEvent
-import com.englishplatform.domain.shared.DomainEvent
 import com.englishplatform.domain.shared.DomainEventPublisher
 import com.englishplatform.domain.shared.TransactionRunner
 import com.englishplatform.domain.student.ContractRepository
 import jakarta.enterprise.context.ApplicationScoped
-import jakarta.enterprise.event.Observes
 import jakarta.enterprise.inject.Produces
-import java.util.UUID
 
 @ApplicationScoped
 class BillingUseCaseProducer {
@@ -103,27 +98,4 @@ class BillingUseCaseProducer {
         creditLedgerRepository: CreditLedgerRepository,
         clock: ClockPort,
     ) = GetMonthlyRevenueReportUseCase(invoiceRepository, creditLedgerRepository, clock)
-}
-
-@ApplicationScoped
-class CreditLedgerEventObserver(
-    private val creditLedgerRepository: CreditLedgerRepository,
-) {
-    fun onDomainEvent(@Observes event: DomainEvent) {
-        if (event is CreditBalanceAdjustedEvent) {
-            creditLedgerRepository.save(
-                CreditLedgerEntry(
-                    id = UUID.randomUUID(),
-                    contractId = event.contractId,
-                    studentId = event.studentId,
-                    delta = event.delta,
-                    balanceAfter = event.balanceAfter,
-                    reason = event.reason,
-                    referenceId = null,
-                    actor = event.actor,
-                    createdAt = event.occurredAt,
-                ),
-            )
-        }
-    }
 }

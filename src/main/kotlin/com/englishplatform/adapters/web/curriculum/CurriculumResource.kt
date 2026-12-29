@@ -4,16 +4,11 @@ import com.englishplatform.adapters.web.common.toHttpResponse
 import com.englishplatform.application.curriculum.ManageHomeworkUseCase
 import com.englishplatform.application.curriculum.ManageMaterialUseCase
 import com.englishplatform.application.curriculum.ManageStudyTrackUseCase
-import com.englishplatform.domain.curriculum.HomeworkStatus
-import com.englishplatform.domain.curriculum.LessonAssignment
 import com.englishplatform.domain.curriculum.Material
 import com.englishplatform.domain.curriculum.MaterialType
 import com.englishplatform.domain.curriculum.StudyTrack
 import com.englishplatform.domain.student.CefrLevel
 import jakarta.validation.Valid
-import jakarta.validation.constraints.NotBlank
-import jakarta.validation.constraints.NotEmpty
-import jakarta.validation.constraints.NotNull
 import jakarta.ws.rs.Consumes
 import jakarta.ws.rs.GET
 import jakarta.ws.rs.POST
@@ -23,73 +18,7 @@ import jakarta.ws.rs.Produces
 import jakarta.ws.rs.QueryParam
 import jakarta.ws.rs.core.MediaType
 import jakarta.ws.rs.core.Response
-import java.time.Instant
 import java.util.UUID
-
-data class CreateStudyTrackRequest(
-    @field:NotBlank val title: String,
-    @field:NotNull val cefrLevel: CefrLevel,
-    val description: String = "",
-    @field:NotEmpty val topics: List<String>,
-)
-
-data class RegisterMaterialRequest(
-    @field:NotBlank val title: String,
-    @field:NotNull val type: MaterialType,
-    @field:NotBlank val resourceUrl: String,
-    @field:NotNull val cefrLevel: CefrLevel,
-    val tags: Set<String> = emptySet(),
-    val description: String? = null,
-)
-
-data class AssignHomeworkRequest(
-    @field:NotNull val studentId: UUID,
-    val lessonSessionId: UUID? = null,
-    val materialId: UUID? = null,
-    @field:NotBlank val title: String,
-    val instructions: String = "",
-    val dueAt: Instant? = null,
-)
-
-data class SubmitHomeworkRequest(
-    @field:NotBlank val submissionNotes: String,
-)
-
-data class ReviewHomeworkRequest(
-    @field:NotBlank val teacherFeedback: String,
-)
-
-data class AssignmentResponse(
-    val id: UUID,
-    val studentId: UUID,
-    val lessonSessionId: UUID?,
-    val materialId: UUID?,
-    val title: String,
-    val instructions: String,
-    val dueAt: Instant?,
-    val status: HomeworkStatus,
-    val submissionNotes: String?,
-    val teacherFeedback: String?,
-    val submittedAt: Instant?,
-    val reviewedAt: Instant?,
-)
-
-object CurriculumWebMapper {
-    fun toResponse(assignment: LessonAssignment): AssignmentResponse = AssignmentResponse(
-        id = assignment.id,
-        studentId = assignment.studentId,
-        lessonSessionId = assignment.lessonSessionId,
-        materialId = assignment.materialId,
-        title = assignment.title,
-        instructions = assignment.instructions,
-        dueAt = assignment.dueAt,
-        status = assignment.status,
-        submissionNotes = assignment.submissionNotes,
-        teacherFeedback = assignment.teacherFeedback,
-        submittedAt = assignment.submittedAt,
-        reviewedAt = assignment.reviewedAt,
-    )
-}
 
 @Path("/api/v1/curriculum")
 @Consumes(MediaType.APPLICATION_JSON)

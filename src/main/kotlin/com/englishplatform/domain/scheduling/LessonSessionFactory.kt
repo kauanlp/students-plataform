@@ -7,22 +7,9 @@ import com.englishplatform.domain.shared.TimeInterval
 import com.englishplatform.domain.shared.asFailure
 import com.englishplatform.domain.shared.asSuccess
 import com.englishplatform.domain.student.LessonChannel
-import java.time.DayOfWeek
 import java.time.Instant
-import java.time.LocalDate
-import java.time.LocalTime
-import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
 import java.util.UUID
-
-data class RecurrenceRule(
-    val startDate: LocalDate,
-    val dayOfWeek: DayOfWeek,
-    val localTime: LocalTime,
-    val timezone: ZoneId,
-    val durationMinutes: Long,
-    val occurrences: Int,
-)
 
 object LessonSessionFactory {
     fun createSingle(
