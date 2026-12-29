@@ -2,6 +2,7 @@ package com.englishplatform.application.billing
 
 import com.englishplatform.domain.billing.Invoice
 import com.englishplatform.domain.billing.InvoiceRepository
+import com.englishplatform.domain.billing.InvoiceStatus
 import com.englishplatform.domain.shared.ClockPort
 import com.englishplatform.domain.shared.DomainError
 import com.englishplatform.domain.shared.DomainEventPublisher
@@ -11,6 +12,7 @@ import com.englishplatform.domain.shared.TransactionRunner
 import com.englishplatform.domain.shared.asFailure
 import com.englishplatform.domain.shared.asSuccess
 import com.englishplatform.domain.shared.flatMap
+import java.time.YearMonth
 import java.util.UUID
 
 class ManageInvoiceLifecycleUseCase(
@@ -51,4 +53,15 @@ class ManageInvoiceLifecycleUseCase(
         }
 
     fun listByStudent(studentId: UUID): List<Invoice> = invoiceRepository.findByStudentId(studentId)
+
+    fun listInvoices(
+        month: YearMonth?,
+        status: InvoiceStatus?,
+        studentId: UUID?,
+    ): List<Invoice> = invoiceRepository.findByFilters(
+        monthStart = month?.atDay(1),
+        monthEnd = month?.atEndOfMonth(),
+        status = status,
+        studentId = studentId,
+    )
 }

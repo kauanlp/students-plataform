@@ -11,6 +11,7 @@ import com.englishplatform.application.billing.ManageInvoiceLifecycleUseCase
 import com.englishplatform.application.billing.PayInvoiceCommand
 import com.englishplatform.application.billing.SettleInvoiceUseCase
 import com.englishplatform.domain.billing.CreditLedgerEntry
+import com.englishplatform.domain.billing.InvoiceStatus
 import com.englishplatform.infrastructure.config.PlatformConfig
 import jakarta.validation.Valid
 import jakarta.ws.rs.Consumes
@@ -37,6 +38,26 @@ class BillingResource(
     private val revenueReportUseCase: GetMonthlyRevenueReportUseCase,
     private val config: PlatformConfig,
 ) {
+    @GET
+    @Path("/invoices")
+    fun list(
+        @QueryParam("month") month: String?,
+        @QueryParam("status") status: InvoiceStatus?,
+        @QueryParam("studentId") studentId: UUID?,
+    ): Response {
+        val yearMonth = if (month.isNullOrBlank()) {
+            null
+        } else {
+            runCatching { YearMonth.parse(month) }.getOrNull()
+                ?: return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(mapOf("code" to "VALIDATION_ERROR", "message" to "month must follow YYYY-MM"))
+                    .build()
+        }
+        val invoices = lifecycleUseCase.listInvoices(yearMonth, status, studentId)
+            .map(BillingWebMapper::toResponse)
+        return Response.ok(invoices).build()
+    }
+
     @POST
     @Path("/invoices")
     fun generate(@Valid request: GenerateInvoiceRequest): Response {
