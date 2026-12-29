@@ -1,0 +1,55 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: my-english-studio-db
+    environment:
+      POSTGRES_DB: english_platform
+      POSTGRES_USER: english_platform
+      POSTGRES_PASSWORD: dev_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U english_platform -d english_platform"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  localstack-s3:
+    image: localstack/localstack:3.8
+    container_name: my-english-studio-s3
+    environment:
+      SERVICES: s3
+      DEFAULT_REGION: us-east-1
+    ports:
+      - "4566:4566"
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: my-english-studio-api
+    depends_on:
+      postgres:
+        condition: service_healthy
+      localstack-s3:
+        condition: service_started
+    ports:
+      - "8080:8080"
+    environment:
+      APP_PORT: "8080"
+      CORS_ALLOWED_ORIGINS: "http://localhost:5173"
+      DB_JDBC_URL: "jdbc:postgresql://postgres:5432/english_platform"
+      DB_USERNAME: "english_platform"
+      DB_PASSWORD: "dev_password"
+      PLATFORM_STORAGE_PROVIDER: "S3"
+      AWS_REGION: "us-east-1"
+      AWS_S3_BUCKET: "my-english-studio-assets"
+      AWS_S3_ENDPOINT_OVERRIDE: "http://localhost:4566"
+      AWS_S3_FORCE_PATH_STYLE: "true"
+      AWS_ACCESS_KEY_ID: "test"
+      AWS_SECRET_ACCESS_KEY: "test"
+
+volumes:
+  pg_data:
