@@ -16,6 +16,8 @@ interface PlatformConfig {
 
     fun notifications(): NotificationConfig
 
+    fun storage(): StorageConfig
+
     interface SchedulingConfig {
         @WithDefault("24")
         fun cancellationNoticeHours(): Long
@@ -41,5 +43,29 @@ interface PlatformConfig {
         fun webhookEnabled(): Boolean
 
         fun webhookUrl(): Optional<String>
+    }
+
+    interface StorageConfig {
+        @WithDefault("S3")
+        fun provider(): String
+
+        @WithDefault("my-english-studio-assets")
+        fun bucket(): String
+
+        @WithDefault("us-east-1")
+        fun region(): String
+
+        fun endpointOverride(): Optional<String>
+
+        fun publicBaseUrl(): Optional<String>
+
+        @WithDefault("false")
+        fun forcePathStyle(): Boolean
+
+        @WithDefault("15")
+        fun presignDurationMinutes(): Long
+
+        @WithDefault("25")
+        fun maxFileSizeMb(): Long
     }
 }

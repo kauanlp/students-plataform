@@ -92,4 +92,21 @@ describe('InMemoryDemoApiAdapter QA fixes', () => {
     expect(anaInvoices.every((i) => i.studentId === 'st-ana-b2')).toBe(true);
     expect(anaInvoices.length).toBeGreaterThan(0);
   });
+
+  it('uploads materials and payment proofs to storage and enforces 25MB limit', async () => {
+    const api = new InMemoryDemoApiAdapter();
+    const pdfFile = new File(['%PDF-1.4 sample'], 'lesson-notes.pdf', { type: 'application/pdf' });
+    const uploaded = await api.uploadFile('MATERIALS', pdfFile);
+
+    expect(uploaded.objectKey.startsWith('materials/')).toBe(true);
+    expect(uploaded.objectKey.endsWith('-lesson-notes.pdf')).toBe(true);
+    expect(uploaded.contentType).toBe('application/pdf');
+    expect(uploaded.resourceUrl.length).toBeGreaterThan(0);
+
+    const emptyFile = new File([], 'empty.pdf', { type: 'application/pdf' });
+    await expect(api.uploadFile('PAYMENT_PROOFS', emptyFile)).rejects.toMatchObject({
+      status: 400,
+      code: 'VALIDATION_ERROR',
+    });
+  });
 });

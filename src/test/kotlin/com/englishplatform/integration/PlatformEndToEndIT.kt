@@ -344,5 +344,36 @@ class PlatformEndToEndIT {
             .body("action", hasItem("WEBHOOK_DUPLICATE_IGNORED"))
             .body("action", hasItem("CREDIT_BALANCE_ADJUSTMENT"))
             .body("[0].id", notNullValue())
+
+        // 14. Storage presigned upload & download tickets for S3 materials and payment proofs
+        val objectKey = given()
+            .contentType(ContentType.JSON)
+            .body(
+                """
+                {
+                  "category": "MATERIALS",
+                  "fileName": "speaking-rubric.pdf",
+                  "contentType": "application/pdf",
+                  "fileSizeBytes": 204800
+                }
+                """.trimIndent(),
+            )
+            .`when`()
+            .post("/api/v1/storage/presigned-upload")
+            .then()
+            .statusCode(201)
+            .body("uploadUrl", notNullValue())
+            .body("resourceUrl", notNullValue())
+            .extract()
+            .path<String>("objectKey")
+
+        given()
+            .queryParam("objectKey", objectKey)
+            .`when`()
+            .get("/api/v1/storage/presigned-download")
+            .then()
+            .statusCode(200)
+            .body("objectKey", equalTo(objectKey))
+            .body("downloadUrl", notNullValue())
     }
 }

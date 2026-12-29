@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BookOpen, ExternalLink, Plus, X } from 'lucide-react';
+import { BookOpen, ExternalLink, Plus, Upload, X } from 'lucide-react';
 import type { PlatformController } from '@/application/usePlatformController';
 import {
   CEFR_LEVELS,
@@ -30,6 +30,7 @@ export function CurriculumView({ controller }: { controller: PlatformController 
     reviewHomework,
     recordAssessment,
     getProgressTimeline,
+    uploadFile,
   } = controller;
 
   const [selectedStudentId, setSelectedStudentId] = useState(students[0]?.id ?? '');
@@ -47,6 +48,7 @@ export function CurriculumView({ controller }: { controller: PlatformController 
   const [matCefr, setMatCefr] = useState<CefrLevel>('B1');
   const [matTags, setMatTags] = useState('');
   const [matDesc, setMatDesc] = useState('');
+  const [uploadingMatFile, setUploadingMatFile] = useState(false);
 
   // Nova lição modal (QA-04)
   const [showAssignModal, setShowAssignModal] = useState(false);
@@ -420,8 +422,35 @@ export function CurriculumView({ controller }: { controller: PlatformController 
                 </div>
               </div>
               <div className="field">
-                <label htmlFor="mat-url">URL do recurso</label>
-                <input id="mat-url" className="input" required placeholder="https://..." value={matUrl} onChange={(e) => setMatUrl(e.target.value)} />
+                <div className="row-between">
+                  <label htmlFor="mat-url">URL do recurso ou arquivo S3</label>
+                  <label className="btn btn-sm" style={{ cursor: uploadingMatFile ? 'wait' : 'pointer' }}>
+                    <Upload size={13} /> {uploadingMatFile ? 'Enviando ao S3…' : 'Enviar arquivo (S3)'}
+                    <input
+                      type="file"
+                      accept=".pdf,audio/*,image/*,video/*,.txt"
+                      style={{ display: 'none' }}
+                      disabled={uploadingMatFile}
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = '';
+                        if (!file) return;
+                        setUploadingMatFile(true);
+                        const uploaded = await uploadFile('MATERIALS', file);
+                        setUploadingMatFile(false);
+                        if (uploaded) {
+                          setMatUrl(uploaded.resourceUrl);
+                          if (!matTitle.trim()) {
+                            setMatTitle(file.name.replace(/\.[^.]+$/, ''));
+                          }
+                          if (file.type === 'application/pdf') setMatType('PDF');
+                          else if (file.type.startsWith('audio/')) setMatType('AUDIO');
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
+                <input id="mat-url" className="input" required placeholder="https://... ou envie um PDF/áudio ao S3" value={matUrl} onChange={(e) => setMatUrl(e.target.value)} />
               </div>
               <div className="field">
                 <label htmlFor="mat-tags">Tags (separadas por vírgula)</label>
