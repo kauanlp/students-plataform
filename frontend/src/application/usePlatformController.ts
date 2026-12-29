@@ -1,0 +1,451 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  DomainApiError,
+  type EnrollmentContract,
+  type Invoice,
+  type Lesson,
+  type LessonAssignment,
+  type Material,
+  type MonthlyRevenueSummary,
+  type Student,
+  type StudentPortalView,
+  type StudentProgressTimeline,
+  type StudentStatus,
+} from '@/domain/models';
+import { addDaysToDateKey, currentYearMonth, getZonedParts } from '@/domain/timezone';
+import type {
+  AssignHomeworkInput,
+  CancelLessonInput,
+  CreateContractInput,
+  GenerateInvoiceInput,
+  PayInvoiceInput,
+  PlatformApiPort,
+  RecordAssessmentInput,
+  RecordAttendanceInput,
+  RegisterMaterialInput,
+  RegisterStudentInput,
+  RescheduleLessonInput,
+  ScheduleLessonInput,
+} from '@/infrastructure/apiPort';
+import { HttpPlatformApiAdapter } from '@/infrastructure/httpApiAdapter';
+import { InMemoryDemoApiAdapter } from '@/infrastructure/demoApiAdapter';
+
+export interface ToastMessage {
+  id: string;
+  kind: 'success' | 'error' | 'info';
+  title: string;
+  detail?: string;
+}
+
+export function usePlatformController(teacherTimeZone = 'America/Sao_Paulo') {
+  const [apiMode, setApiMode] = useState<'demo' | 'http'>('demo');
+  const demoAdapterRef = useRef<InMemoryDemoApiAdapter | null>(null);
+  if (!demoAdapterRef.current) {
+    demoAdapterRef.current = new InMemoryDemoApiAdapter();
+  }
+
+  const api: PlatformApiPort = useMemo(
+    () => (apiMode === 'http' ? new HttpPlatformApiAdapter('/api/v1', teacherTimeZone) : demoAdapterRef.current!),
+    [apiMode, teacherTimeZone],
+  );
+
+  const [loading, setLoading] = useState(true);
+  const [students, setStudents] = useState<Student[]>([]);
+  const [contracts, setContracts] = useState<EnrollmentContract[]>([]);
+  const [lessons, setLessons] = useState<Lesson[]>([]);
+  const [materials, setMaterials] = useState<Material[]>([]);
+  const [assignments, setAssignments] = useState<LessonAssignment[]>([]);
+  const [invoices, setInvoices] = useState<Invoice[]>([]);
+  const [revenue, setRevenue] = useState<MonthlyRevenueSummary | null>(null);
+  const [savingLessonIds, setSavingLessonIds] = useState<Set<string>>(new Set());
+  const [toasts, setToasts] = useState<ToastMessage[]>([]);
+
+  const pushToast = useCallback((kind: ToastMessage['kind'], title: string, detail?: string) => {
+    const id = crypto.randomUUID();
+    setToasts((prev) => [...prev.slice(-3), { id, kind, title, detail }]);
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 4500);
+  }, []);
+
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const reportError = useCallback(
+    (err: unknown, fallback: string) => {
+      if (err instanceof DomainApiError) {
+        pushToast('error', `${err.code} (${err.status})`, err.message);
+      } else if (err instanceof Error) {
+        pushToast('error', fallback, err.message);
+      } else {
+        pushToast('error', fallback);
+      }
+    },
+    [pushToast],
+  );
+
+  const loadAll = useCallback(async () => {
+    setLoading(true);
+    try {
+      const todayKey = getZonedParts(new Date(), teacherTimeZone).dateKey;
+      const fromUtc = `${addDaysToDateKey(todayKey, -35)}T00:00:00Z`;
+      const toUtc = `${addDaysToDateKey(todayKey, 65)}T23:59:59Z`;
+      const month = currentYearMonth(teacherTimeZone);
+
+      const [studentList, lessonList, materialList, rev] = await Promise.all([
+        api.listStudents(),
+        api.listLessons(fromUtc, toUtc),
+        api.listMaterials(),
+        api.getMonthlyRevenue(month, 'BRL'),
+      ]);
+
+      setStudents(studentList);
+      setLessons(lessonList);
+      setMaterials(materialList);
+      setRevenue(rev);
+
+      const [contractLists, portalLists] = await Promise.all([
+        Promise.all(studentList.map((s) => api.listContracts(s.id).catch(() => []))),
+        Promise.all(studentList.map((s) => api.getStudentPortal(s.id).catch(() => null))),
+      ]);
+
+      setContracts(contractLists.flat());
+      setAssignments(portalLists.flatMap((p) => p?.assignments ?? []));
+      setInvoices(portalLists.flatMap((p) => p?.financialHistory ?? []));
+    } catch (err) {
+      reportError(err, 'Erro ao carregar dados da plataforma');
+    } finally {
+      setLoading(false);
+    }
+  }, [api, reportError, teacherTimeZone]);
+
+  useEffect(() => {
+    void loadAll();
+  }, [loadAll]);
+
+  /**
+   * Reagendamento OTIMISTA:
+   * 1. Atualiza imediatamente o card na grade com estado "saving"
+   * 2. Chama o backend (UTC Instant)
+   * 3. Em sucesso, reconcilia com a resposta canônica do servidor
+   * 4. Em erro (ex: 409 Conflict / 422), faz ROLLBACK automático e exibe o erro de domínio
+   */
+  const rescheduleLessonOptimistic = useCallback(
+    async (input: RescheduleLessonInput): Promise<boolean> => {
+      const previousSnapshot = lessons;
+      const original = lessons.find((l) => l.id === input.lessonId);
+      if (!original) return false;
+
+      const duration =
+        input.newDurationMinutes ??
+        Math.round(
+          (new Date(original.scheduledEndUtc).getTime() - new Date(original.scheduledStartUtc).getTime()) / 60_000,
+        );
+      const optimisticEndUtc = new Date(new Date(input.newStartUtc).getTime() + duration * 60_000).toISOString();
+
+      setSavingLessonIds((prev) => new Set(prev).add(input.lessonId));
+      setLessons((prev) =>
+        prev.map((l) =>
+          l.id === input.lessonId
+            ? { ...l, scheduledStartUtc: input.newStartUtc, scheduledEndUtc: optimisticEndUtc }
+            : l,
+        ),
+      );
+
+      try {
+        const replacement = await api.rescheduleLesson(input);
+        setLessons((prev) =>
+          prev
+            .map((l) => (l.id === input.lessonId ? { ...l, status: 'RESCHEDULED' as const } : l))
+            .concat(replacement),
+        );
+        pushToast('success', 'Aula reagendada', 'Horário sincronizado em UTC com o servidor.');
+        return true;
+      } catch (err) {
+        // Rollback automático
+        setLessons(previousSnapshot);
+        reportError(err, 'Reagendamento desfeito');
+        return false;
+      } finally {
+        setSavingLessonIds((prev) => {
+          const next = new Set(prev);
+          next.delete(input.lessonId);
+          return next;
+        });
+      }
+    },
+    [api, lessons, pushToast, reportError],
+  );
+
+  const scheduleLesson = useCallback(
+    async (input: ScheduleLessonInput) => {
+      try {
+        const created = await api.scheduleLesson(input);
+        setLessons((prev) => [...prev, created]);
+        const updatedContracts = await api.listContracts(input.studentId);
+        setContracts((prev) => [...prev.filter((c) => c.studentId !== input.studentId), ...updatedContracts]);
+        pushToast('success', 'Aula agendada');
+        return created;
+      } catch (err) {
+        reportError(err, 'Não foi possível agendar a aula');
+        return null;
+      }
+    },
+    [api, pushToast, reportError],
+  );
+
+  const cancelLesson = useCallback(
+    async (input: CancelLessonInput) => {
+      try {
+        const updated = await api.cancelLesson(input);
+        setLessons((prev) => prev.map((l) => (l.id === updated.id ? updated : l)));
+        const updatedContracts = await api.listContracts(updated.studentId);
+        setContracts((prev) => [...prev.filter((c) => c.studentId !== updated.studentId), ...updatedContracts]);
+        pushToast('success', 'Aula cancelada', updated.status === 'CANCELLED_ON_TIME' ? 'No prazo.' : 'Cancelamento tardio.');
+        return updated;
+      } catch (err) {
+        reportError(err, 'Erro ao cancelar aula');
+        return null;
+      }
+    },
+    [api, pushToast, reportError],
+  );
+
+  const recordAttendance = useCallback(
+    async (input: RecordAttendanceInput) => {
+      try {
+        const updated = await api.recordAttendance(input);
+        setLessons((prev) => prev.map((l) => (l.id === updated.id ? updated : l)));
+        pushToast('success', 'Presença registrada');
+        return updated;
+      } catch (err) {
+        reportError(err, 'Erro ao registrar presença');
+        return null;
+      }
+    },
+    [api, pushToast, reportError],
+  );
+
+  const registerStudent = useCallback(
+    async (input: RegisterStudentInput) => {
+      try {
+        const created = await api.registerStudent(input);
+        setStudents((prev) => [created, ...prev]);
+        pushToast('success', 'Aluno cadastrado', created.fullName);
+        return created;
+      } catch (err) {
+        reportError(err, 'Erro ao cadastrar aluno');
+        return null;
+      }
+    },
+    [api, pushToast, reportError],
+  );
+
+  const updateStudentStatus = useCallback(
+    async (studentId: string, status: StudentStatus) => {
+      try {
+        const updated = await api.updateStudentStatus(studentId, status);
+        setStudents((prev) => prev.map((s) => (s.id === studentId ? updated : s)));
+        pushToast('success', 'Status atualizado');
+      } catch (err) {
+        reportError(err, 'Erro ao atualizar status');
+      }
+    },
+    [api, pushToast, reportError],
+  );
+
+  const createContract = useCallback(
+    async (studentId: string, input: CreateContractInput) => {
+      try {
+        const ct = await api.createContract(studentId, input);
+        setContracts((prev) => [ct, ...prev]);
+        pushToast('success', 'Contrato adicionado');
+        return ct;
+      } catch (err) {
+        reportError(err, 'Erro ao criar contrato');
+        return null;
+      }
+    },
+    [api, pushToast, reportError],
+  );
+
+  const registerMaterial = useCallback(
+    async (input: RegisterMaterialInput) => {
+      try {
+        const mat = await api.registerMaterial(input);
+        setMaterials((prev) => [mat, ...prev]);
+        pushToast('success', 'Material adicionado');
+        return mat;
+      } catch (err) {
+        reportError(err, 'Erro ao salvar material');
+        return null;
+      }
+    },
+    [api, pushToast, reportError],
+  );
+
+  const assignHomework = useCallback(
+    async (input: AssignHomeworkInput) => {
+      try {
+        const hw = await api.assignHomework(input);
+        setAssignments((prev) => [hw, ...prev]);
+        pushToast('success', 'Lição atribuída');
+        return hw;
+      } catch (err) {
+        reportError(err, 'Erro ao atribuir lição');
+        return null;
+      }
+    },
+    [api, pushToast, reportError],
+  );
+
+  const submitHomework = useCallback(
+    async (assignmentId: string, notes: string) => {
+      try {
+        const hw = await api.submitHomework(assignmentId, notes);
+        setAssignments((prev) => prev.map((a) => (a.id === assignmentId ? hw : a)));
+        pushToast('success', 'Lição entregue');
+      } catch (err) {
+        reportError(err, 'Erro ao entregar lição');
+      }
+    },
+    [api, pushToast, reportError],
+  );
+
+  const reviewHomework = useCallback(
+    async (assignmentId: string, feedback: string) => {
+      try {
+        const hw = await api.reviewHomework(assignmentId, feedback);
+        setAssignments((prev) => prev.map((a) => (a.id === assignmentId ? hw : a)));
+        pushToast('success', 'Lição corrigida');
+      } catch (err) {
+        reportError(err, 'Erro ao corrigir lição');
+      }
+    },
+    [api, pushToast, reportError],
+  );
+
+  const recordAssessment = useCallback(
+    async (input: RecordAssessmentInput) => {
+      try {
+        await api.recordAssessment(input);
+        pushToast('success', 'Avaliação registrada');
+        return true;
+      } catch (err) {
+        reportError(err, 'Erro ao registrar avaliação');
+        return false;
+      }
+    },
+    [api, pushToast, reportError],
+  );
+
+  const getProgressTimeline = useCallback(
+    (studentId: string): Promise<StudentProgressTimeline> => api.getProgressTimeline(studentId),
+    [api],
+  );
+
+  const getStudentPortal = useCallback(
+    (studentId: string): Promise<StudentPortalView> => api.getStudentPortal(studentId),
+    [api],
+  );
+
+  const refreshRevenue = useCallback(async () => {
+    const rev = await api.getMonthlyRevenue(currentYearMonth(teacherTimeZone), 'BRL');
+    setRevenue(rev);
+  }, [api, teacherTimeZone]);
+
+  const generateInvoice = useCallback(
+    async (input: GenerateInvoiceInput) => {
+      try {
+        const inv = await api.generateInvoice(input);
+        setInvoices((prev) => [inv, ...prev]);
+        await refreshRevenue();
+        pushToast('success', 'Cobrança gerada');
+      } catch (err) {
+        reportError(err, 'Erro ao gerar cobrança');
+      }
+    },
+    [api, pushToast, refreshRevenue, reportError],
+  );
+
+  const payInvoice = useCallback(
+    async (input: PayInvoiceInput) => {
+      try {
+        const inv = await api.payInvoice(input);
+        setInvoices((prev) => prev.map((i) => (i.id === inv.id ? inv : i)));
+        await refreshRevenue();
+        pushToast('success', 'Pagamento confirmado');
+      } catch (err) {
+        reportError(err, 'Erro ao baixar fatura');
+      }
+    },
+    [api, pushToast, refreshRevenue, reportError],
+  );
+
+  const waiveInvoice = useCallback(
+    async (invoiceId: string, reason: string) => {
+      try {
+        const inv = await api.waiveInvoice(invoiceId, reason);
+        setInvoices((prev) => prev.map((i) => (i.id === inv.id ? inv : i)));
+        await refreshRevenue();
+        pushToast('success', 'Fatura isentada');
+      } catch (err) {
+        reportError(err, 'Erro ao isentar fatura');
+      }
+    },
+    [api, pushToast, refreshRevenue, reportError],
+  );
+
+  const refundInvoice = useCallback(
+    async (invoiceId: string, reason: string) => {
+      try {
+        const inv = await api.refundInvoice(invoiceId, reason);
+        setInvoices((prev) => prev.map((i) => (i.id === inv.id ? inv : i)));
+        await refreshRevenue();
+        pushToast('success', 'Fatura estornada');
+      } catch (err) {
+        reportError(err, 'Erro ao estornar fatura');
+      }
+    },
+    [api, pushToast, refreshRevenue, reportError],
+  );
+
+  return {
+    apiMode,
+    setApiMode,
+    teacherTimeZone,
+    loading,
+    students,
+    contracts,
+    lessons,
+    materials,
+    assignments,
+    invoices,
+    revenue,
+    savingLessonIds,
+    toasts,
+    dismissToast,
+    reload: loadAll,
+    rescheduleLessonOptimistic,
+    scheduleLesson,
+    cancelLesson,
+    recordAttendance,
+    registerStudent,
+    updateStudentStatus,
+    createContract,
+    registerMaterial,
+    assignHomework,
+    submitHomework,
+    reviewHomework,
+    recordAssessment,
+    getProgressTimeline,
+    getStudentPortal,
+    generateInvoice,
+    payInvoice,
+    waiveInvoice,
+    refundInvoice,
+  };
+}
+
+export type PlatformController = ReturnType<typeof usePlatformController>;
