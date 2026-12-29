@@ -32,9 +32,9 @@ export function App() {
     <div className="app-shell">
       <aside className="sidebar">
         <div className="brand">
-          <div className="brand-mark">A</div>
+          <div className="brand-mark">M</div>
           <div>
-            <div className="brand-title">Atelier English</div>
+            <div className="brand-title">My English Studio</div>
             <div className="brand-subtitle">Gestão de Alunos</div>
           </div>
         </div>
