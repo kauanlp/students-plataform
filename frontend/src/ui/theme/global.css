@@ -490,7 +490,12 @@ p {
   border-right: 1px solid var(--border-subtle);
   border-bottom: 1px dashed var(--border-subtle);
   position: relative;
+  cursor: pointer;
   transition: background 100ms ease;
+}
+
+.calendar-slot:hover {
+  background: var(--bg-linen);
 }
 
 .calendar-slot.off-hours {
@@ -620,6 +625,12 @@ p {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  cursor: pointer;
+  transition: background 100ms ease;
+}
+
+.month-cell:hover {
+  background: var(--bg-linen);
 }
 
 .month-cell.other-month {

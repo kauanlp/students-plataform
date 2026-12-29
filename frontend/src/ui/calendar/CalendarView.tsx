@@ -80,7 +80,7 @@ export function CalendarView({ controller }: CalendarViewProps) {
     targetStartUtc?: string;
     targetDuration?: number;
   } | null>(null);
-  const [showNewModal, setShowNewModal] = useState(false);
+  const [newLessonSlot, setNewLessonSlot] = useState<{ dateKey?: string; time?: string } | null>(null);
 
   // Drag & Drop state
   const [draggingLesson, setDraggingLesson] = useState<Lesson | null>(null);
@@ -259,7 +259,7 @@ export function CalendarView({ controller }: CalendarViewProps) {
               </button>
             ))}
           </div>
-          <button type="button" className="btn btn-primary" onClick={() => setShowNewModal(true)}>
+          <button type="button" className="btn btn-primary" onClick={() => setNewLessonSlot({ dateKey: anchorDateKey })}>
             <Plus size={15} /> Nova aula
           </button>
         </div>
@@ -348,6 +348,8 @@ export function CalendarView({ controller }: CalendarViewProps) {
                 <div
                   key={cell.dateKey}
                   className={`month-cell ${!cell.inMonth ? 'other-month' : ''} ${cell.dateKey === todayKey ? 'today' : ''}`}
+                  title="Clique para agendar aula neste dia"
+                  onClick={() => setNewLessonSlot({ dateKey: cell.dateKey, time: '10:00' })}
                 >
                   <span style={{ fontSize: 12, fontWeight: cell.dateKey === todayKey ? 700 : 500 }}>
                     {Number(cell.dateKey.slice(8))}
@@ -359,7 +361,10 @@ export function CalendarView({ controller }: CalendarViewProps) {
                         key={lesson.id}
                         type="button"
                         className="month-pill"
-                        onClick={() => setSelectedLessonId(lesson.id)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedLessonId(lesson.id);
+                        }}
                       >
                         {formatTimeInZone(lesson.scheduledStartUtc, teacherTimeZone)} · {st?.fullName.split(' ')[0] ?? 'Aluno'}
                       </button>
@@ -411,6 +416,13 @@ export function CalendarView({ controller }: CalendarViewProps) {
                         data-testid={`slot-${dk}-${hour}`}
                         className={`calendar-slot ${isOff ? 'off-hours' : ''} ${dropClass}`}
                         style={{ height: HOUR_HEIGHT }}
+                        title={`Clique para agendar em ${formatDateKeyLabel(dk, { weekday: true })} às ${String(hour).padStart(2, '0')}:00`}
+                        onClick={() =>
+                          setNewLessonSlot({
+                            dateKey: dk,
+                            time: `${String(hour).padStart(2, '0')}:00`,
+                          })
+                        }
                         onDragOver={(e) => {
                           if (!draggingLesson) return;
                           e.preventDefault();
@@ -461,7 +473,10 @@ export function CalendarView({ controller }: CalendarViewProps) {
                                 setDraggingLesson(null);
                                 setHoverSlot(null);
                               }}
-                              onClick={() => setSelectedLessonId(lesson.id)}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedLessonId(lesson.id);
+                              }}
                               onKeyDown={(e) => {
                                 if (e.key === 'Enter' || e.key === ' ') {
                                   e.preventDefault();
@@ -566,15 +581,16 @@ export function CalendarView({ controller }: CalendarViewProps) {
         />
       )}
 
-      {showNewModal && (
+      {newLessonSlot && (
         <NewLessonModal
           students={students}
           contracts={contracts}
           allLessons={lessons}
           teacherTimeZone={teacherTimeZone}
-          initialDateKey={anchorDateKey}
+          initialDateKey={newLessonSlot.dateKey ?? anchorDateKey}
+          initialTime={newLessonSlot.time}
           onCreate={scheduleLesson}
-          onClose={() => setShowNewModal(false)}
+          onClose={() => setNewLessonSlot(null)}
         />
       )}
     </div>

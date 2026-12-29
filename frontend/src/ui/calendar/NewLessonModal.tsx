@@ -11,6 +11,7 @@ interface NewLessonModalProps {
   allLessons: Lesson[];
   teacherTimeZone: string;
   initialDateKey?: string;
+  initialTime?: string;
   onCreate: (input: {
     studentId: string;
     startUtc: string;
@@ -27,6 +28,7 @@ export function NewLessonModal({
   allLessons,
   teacherTimeZone,
   initialDateKey,
+  initialTime,
   onCreate,
   onClose,
 }: NewLessonModalProps) {
@@ -35,7 +37,7 @@ export function NewLessonModal({
 
   const [studentId, setStudentId] = useState(defaultStudent?.id ?? '');
   const [dateKey, setDateKey] = useState(todayKey);
-  const [timeStr, setTimeStr] = useState('10:00');
+  const [timeStr, setTimeStr] = useState(initialTime ?? '10:00');
   const [duration, setDuration] = useState(60);
   const [channel, setChannel] = useState<LessonChannel>(defaultStudent?.preferredChannel ?? 'MEET');
   const [meetingUrl, setMeetingUrl] = useState('');
