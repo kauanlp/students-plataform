@@ -31,3 +31,7 @@ Thumbs.db
 logs/
 tmp/
 .quarkus/
+
+# Frontend build & dependencies
+frontend/node_modules/
+frontend/dist/
