@@ -26,6 +26,7 @@ import type {
   CancelLessonInput,
   CreateContractInput,
   GenerateInvoiceInput,
+  ListInvoicesFilters,
   PayInvoiceInput,
   PlatformApiPort,
   RecordAssessmentInput,
@@ -605,6 +606,13 @@ export class InMemoryDemoApiAdapter implements PlatformApiPort {
     await delay(200);
     const lesson = this.lessons.find((l) => l.id === input.lessonId);
     if (!lesson) throw new DomainApiError({ status: 404, code: 'NOT_FOUND', message: 'Aula não encontrada.' });
+    if (lesson.status !== 'SCHEDULED') {
+      throw new DomainApiError({
+        status: 409,
+        code: 'INVALID_STATE_TRANSITION',
+        message: 'Apenas aulas agendadas podem ser canceladas.',
+      });
+    }
     const hoursAhead = (new Date(lesson.scheduledStartUtc).getTime() - Date.now()) / 3_600_000;
     const onTime = hoursAhead >= 24 || input.forceOutOfPolicyOverride;
     lesson.status = onTime ? 'CANCELLED_ON_TIME' : 'CANCELLED_LATE';
@@ -622,6 +630,13 @@ export class InMemoryDemoApiAdapter implements PlatformApiPort {
     await delay(180);
     const lesson = this.lessons.find((l) => l.id === input.lessonId);
     if (!lesson) throw new DomainApiError({ status: 404, code: 'NOT_FOUND', message: 'Aula não encontrada.' });
+    if (lesson.status !== 'SCHEDULED') {
+      throw new DomainApiError({
+        status: 409,
+        code: 'INVALID_STATE_TRANSITION',
+        message: 'Apenas aulas agendadas podem receber registro de presença.',
+      });
+    }
     lesson.attendanceStatus = input.attendanceStatus;
     lesson.status = input.attendanceStatus === 'ABSENT' ? 'NO_SHOW' : 'COMPLETED';
     lesson.postLessonSummary = input.postLessonSummary ?? lesson.postLessonSummary;
@@ -725,9 +740,46 @@ export class InMemoryDemoApiAdapter implements PlatformApiPort {
     return { studentId, currentCefrLevel: student.cefrLevel, skillSummaries, entries };
   }
 
+  async listInvoices(filters?: ListInvoicesFilters): Promise<Invoice[]> {
+    await delay(120);
+    return this.invoices
+      .filter((i) => {
+        if (filters?.month && !i.dueDate.startsWith(filters.month)) return false;
+        if (filters?.status && i.status !== filters.status) return false;
+        if (filters?.studentId && i.studentId !== filters.studentId) return false;
+        return true;
+      })
+      .map((i) => ({ ...i }));
+  }
+
+  async adjustCredits(contractId: string, delta: number, _reason: string): Promise<EnrollmentContract> {
+    await delay(150);
+    const ct = this.contracts.find((c) => c.id === contractId);
+    if (!ct) throw new DomainApiError({ status: 404, code: 'NOT_FOUND', message: 'Contrato não encontrado.' });
+    if (ct.type === 'MONTHLY_FIXED') {
+      throw new DomainApiError({
+        status: 422,
+        code: 'INVALID_CONTRACT_TYPE',
+        message: 'Apenas pacotes de créditos ou reposição permitem ajuste de saldo.',
+      });
+    }
+    const nextBalance = ct.remainingCredits + delta;
+    if (nextBalance < 0) {
+      throw new DomainApiError({
+        status: 422,
+        code: 'INSUFFICIENT_CREDITS',
+        message: 'O ajuste deixaria o saldo de créditos negativo.',
+      });
+    }
+    ct.remainingCredits = nextBalance;
+    if (delta > 0) ct.totalCredits += delta;
+    ct.status = nextBalance === 0 ? 'EXHAUSTED' : 'ACTIVE';
+    return { ...ct };
+  }
+
   async getMonthlyRevenue(month: string, currency = 'BRL'): Promise<MonthlyRevenueSummary> {
     await delay(120);
-    const list = this.invoices.filter((i) => i.currency === currency);
+    const list = this.invoices.filter((i) => i.currency === currency && i.dueDate.startsWith(month));
     const sum = (st: Invoice['status']) => list.filter((i) => i.status === st).reduce((s, x) => s + x.amount, 0);
     const totalPaid = sum('PAID');
     const totalPending = sum('PENDING');
@@ -787,6 +839,13 @@ export class InMemoryDemoApiAdapter implements PlatformApiPort {
     await delay(160);
     const inv = this.invoices.find((i) => i.id === invoiceId);
     if (!inv) throw new DomainApiError({ status: 404, code: 'NOT_FOUND', message: 'Fatura não encontrada.' });
+    if (inv.status !== 'PENDING' && inv.status !== 'OVERDUE') {
+      throw new DomainApiError({
+        status: 409,
+        code: 'INVALID_STATE_TRANSITION',
+        message: 'Apenas faturas pendentes ou vencidas podem ser isentadas.',
+      });
+    }
     inv.status = 'WAIVED';
     inv.notes = reason;
     return { ...inv };

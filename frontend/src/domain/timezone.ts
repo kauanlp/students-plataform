@@ -110,6 +110,27 @@ export function addDaysToDateKey(dateKey: string, days: number): string {
   return `${yy}-${mm}-${dd}`;
 }
 
+export function addMonthsToDateKey(dateKey: string, deltaMonths: number): string {
+  const [y, m, d] = dateKey.split('-').map(Number);
+  const baseYear = y ?? 2026;
+  const baseMonthIndex = (m ?? 1) - 1 + deltaMonths;
+  const targetFirst = new Date(Date.UTC(baseYear, baseMonthIndex, 1, 12, 0, 0));
+  const targetYear = targetFirst.getUTCFullYear();
+  const targetMonthIndex = targetFirst.getUTCMonth();
+  const daysInTargetMonth = new Date(Date.UTC(targetYear, targetMonthIndex + 1, 0, 12, 0, 0)).getUTCDate();
+  const clampedDay = Math.min(d ?? 1, daysInTargetMonth);
+  const mm = String(targetMonthIndex + 1).padStart(2, '0');
+  const dd = String(clampedDay).padStart(2, '0');
+  return `${targetYear}-${mm}-${dd}`;
+}
+
+export function formatLocalDateBr(dateKey: string): string {
+  const datePart = dateKey.slice(0, 10);
+  const [y, m, d] = datePart.split('-');
+  if (!y || !m || !d) return dateKey;
+  return `${d.padStart(2, '0')}/${m.padStart(2, '0')}/${y}`;
+}
+
 export function dayOfWeekFromDateKey(dateKey: string): number {
   const [y, m, d] = dateKey.split('-').map(Number);
   return new Date(Date.UTC(y ?? 2026, (m ?? 1) - 1, d ?? 1, 12, 0, 0)).getUTCDay();

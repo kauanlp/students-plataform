@@ -16,6 +16,7 @@ import type {
   CancelLessonInput,
   CreateContractInput,
   GenerateInvoiceInput,
+  ListInvoicesFilters,
   PayInvoiceInput,
   PlatformApiPort,
   RecordAssessmentInput,
@@ -182,6 +183,22 @@ export class HttpPlatformApiAdapter implements PlatformApiPort {
     return this.request(`/assessments/students/${studentId}/timeline`);
   }
 
+  listInvoices(filters?: ListInvoicesFilters): Promise<Invoice[]> {
+    const qs = new URLSearchParams();
+    if (filters?.month) qs.set('month', filters.month);
+    if (filters?.status) qs.set('status', filters.status);
+    if (filters?.studentId) qs.set('studentId', filters.studentId);
+    const query = qs.toString();
+    return this.request(`/billing/invoices${query ? `?${query}` : ''}`);
+  }
+
+  adjustCredits(contractId: string, delta: number, reason: string): Promise<EnrollmentContract> {
+    return this.request(`/billing/contracts/${contractId}/credits/adjust`, {
+      method: 'POST',
+      body: JSON.stringify({ delta, reason }),
+    });
+  }
+
   getMonthlyRevenue(month: string, currency = 'BRL'): Promise<MonthlyRevenueSummary> {
     const qs = new URLSearchParams({ month, currency });
     return this.request(`/billing/reports/monthly?${qs.toString()}`);
@@ -199,7 +216,7 @@ export class HttpPlatformApiAdapter implements PlatformApiPort {
         notes: input.notes,
       }),
       headers: {
-        'Idempotency-Key': `ui-pay-${input.invoiceId}`,
+        'Idempotency-Key': input.idempotencyKey ?? crypto.randomUUID(),
       },
     });
   }
