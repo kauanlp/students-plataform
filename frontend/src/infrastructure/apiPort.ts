@@ -3,6 +3,8 @@ import type {
   CefrLevel,
   ContractType,
   EnrollmentContract,
+  Invoice,
+  InvoiceStatus,
   LanguageSkill,
   LearningGoal,
   Lesson,
@@ -15,7 +17,6 @@ import type {
   StudentPortalView,
   StudentProgressTimeline,
   StudentStatus,
-  Invoice,
 } from '@/domain/models';
 
 export interface RegisterStudentInput {
@@ -100,10 +101,17 @@ export interface GenerateInvoiceInput {
   customDescription?: string;
 }
 
+export interface ListInvoicesFilters {
+  month?: string;
+  status?: InvoiceStatus;
+  studentId?: string;
+}
+
 export interface PayInvoiceInput {
   invoiceId: string;
   paymentProofUrl?: string;
   notes?: string;
+  idempotencyKey?: string;
 }
 
 /**
@@ -136,6 +144,8 @@ export interface PlatformApiPort {
   getProgressTimeline(studentId: string): Promise<StudentProgressTimeline>;
 
   // Billing
+  listInvoices(filters?: ListInvoicesFilters): Promise<Invoice[]>;
+  adjustCredits(contractId: string, delta: number, reason: string): Promise<EnrollmentContract>;
   getMonthlyRevenue(month: string, currency?: string): Promise<MonthlyRevenueSummary>;
   generateInvoice(input: GenerateInvoiceInput): Promise<Invoice>;
   payInvoice(input: PayInvoiceInput): Promise<Invoice>;

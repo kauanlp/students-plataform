@@ -12,12 +12,20 @@ import {
   STUDENT_STATUS_META,
 } from '@/domain/badges';
 import { getStudentRemainingCredits } from '@/domain/conflictEngine';
-import type { CefrLevel, LearningGoal, LessonChannel, StudentStatus } from '@/domain/models';
+import type { CefrLevel, ContractType, LearningGoal, LessonChannel, Student, StudentStatus } from '@/domain/models';
+import { formatCurrency } from '@/domain/timezone';
+import { NewContractModal } from './NewContractModal';
 
 export function StudentsView({ controller }: { controller: PlatformController }) {
-  const { students, contracts, registerStudent, updateStudentStatus, createContract } = controller;
+  const { students, contracts, billingMonth, registerStudent, updateStudentStatus, createContract } = controller;
   const [search, setSearch] = useState('');
   const [showRegister, setShowRegister] = useState(false);
+  const [contractModal, setContractModal] = useState<{
+    student: Student;
+    initialType: ContractType;
+    initialCredits: number;
+    initialUnitPrice: number;
+  } | null>(null);
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -82,59 +90,128 @@ export function StudentsView({ controller }: { controller: PlatformController })
             </tr>
           </thead>
           <tbody>
-            {filtered.map((s) => {
-              const creditInfo = getStudentRemainingCredits(s.id, contracts);
-              const statusMeta = STUDENT_STATUS_META[s.status];
-              return (
-                <tr key={s.id}>
-                  <td>
-                    <div style={{ fontWeight: 600 }}>{s.fullName}</div>
-                    <div className="muted">{s.email}</div>
-                  </td>
-                  <td><span className={CEFR_META[s.cefrLevel].className}>{s.cefrLevel}</span></td>
-                  <td>{GOAL_META[s.learningGoal]}</td>
-                  <td>{CHANNEL_META[s.preferredChannel]}</td>
-                  <td className="muted">{s.timezone}</td>
-                  <td>
-                    {creditInfo.hasTrackedContract
-                      ? <strong>{creditInfo.remaining} cr.</strong>
-                      : <span className="muted">Mensalidade</span>}
-                  </td>
-                  <td><span className={statusMeta.className}>{statusMeta.label}</span></td>
-                  <td>
-                    <div className="toolbar-group">
-                      {s.status === 'ACTIVE' && (
-                        <>
+            {filtered.length === 0 ? (
+              <tr>
+                <td colSpan={8} style={{ textAlign: 'center', padding: 28 }} className="muted">
+                  {search.trim()
+                    ? `Nenhum aluno encontrado para "${search.trim()}".`
+                    : 'Nenhum aluno cadastrado ainda. Clique em "Novo aluno" para começar.'}
+                </td>
+              </tr>
+            ) : (
+              filtered.map((s) => {
+                const creditInfo = getStudentRemainingCredits(s.id, contracts);
+                const statusMeta = STUDENT_STATUS_META[s.status];
+                const activeContracts = contracts.filter((c) => c.studentId === s.id && c.status === 'ACTIVE');
+                const activeMonthly = activeContracts.find((c) => c.type === 'MONTHLY_FIXED');
+                const activePackage = activeContracts.find((c) => c.type === 'CREDIT_PACKAGE');
+                const unitPrice =
+                  activePackage && activePackage.totalCredits > 0
+                    ? Number((activePackage.priceAmount / activePackage.totalCredits).toFixed(2))
+                    : 120;
+
+                return (
+                  <tr key={s.id}>
+                    <td>
+                      <div style={{ fontWeight: 600 }}>{s.fullName}</div>
+                      <div className="muted">{s.email}</div>
+                    </td>
+                    <td><span className={CEFR_META[s.cefrLevel].className}>{s.cefrLevel}</span></td>
+                    <td>{GOAL_META[s.learningGoal]}</td>
+                    <td>{CHANNEL_META[s.preferredChannel]}</td>
+                    <td className="muted">{s.timezone}</td>
+                    <td>
+                      {creditInfo.hasTrackedContract ? (
+                        <div>
+                          <strong>{creditInfo.remaining} cr.</strong>
+                          {activePackage && (
+                            <div className="muted" style={{ fontSize: 11.5 }}>
+                              {formatCurrency(unitPrice, activePackage.currency)}/aula
+                            </div>
+                          )}
+                        </div>
+                      ) : activeMonthly ? (
+                        <div>
+                          <strong>Mensalidade</strong>
+                          <div className="muted" style={{ fontSize: 11.5 }}>
+                            {formatCurrency(activeMonthly.priceAmount, activeMonthly.currency)}/mês
+                          </div>
+                        </div>
+                      ) : (
+                        <span className="muted">Sem contrato ativo</span>
+                      )}
+                    </td>
+                    <td><span className={statusMeta.className}>{statusMeta.label}</span></td>
+                    <td>
+                      <div className="toolbar-group" style={{ flexWrap: 'wrap' }}>
+                        {s.status === 'ACTIVE' && (
+                          <>
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              onClick={() =>
+                                setContractModal({
+                                  student: s,
+                                  initialType: 'CREDIT_PACKAGE',
+                                  initialCredits: 1,
+                                  initialUnitPrice: unitPrice,
+                                })
+                              }
+                            >
+                              +1 cr.
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              onClick={() =>
+                                setContractModal({
+                                  student: s,
+                                  initialType: 'CREDIT_PACKAGE',
+                                  initialCredits: 4,
+                                  initialUnitPrice: unitPrice,
+                                })
+                              }
+                            >
+                              +4 cr.
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              onClick={() =>
+                                setContractModal({
+                                  student: s,
+                                  initialType: activeMonthly ? 'MONTHLY_FIXED' : 'CREDIT_PACKAGE',
+                                  initialCredits: 4,
+                                  initialUnitPrice: unitPrice,
+                                })
+                              }
+                            >
+                              Contrato / Valor
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              onClick={() => updateStudentStatus(s.id, 'PAUSED' as StudentStatus)}
+                            >
+                              Pausar
+                            </button>
+                          </>
+                        )}
+                        {s.status === 'PAUSED' && (
                           <button
                             type="button"
                             className="btn btn-sm"
-                            onClick={() => createContract(s.id, { type: 'CREDIT_PACKAGE', totalCredits: 8, priceAmount: 960 })}
+                            onClick={() => updateStudentStatus(s.id, 'ACTIVE')}
                           >
-                            +8 cr.
+                            Reativar
                           </button>
-                          <button
-                            type="button"
-                            className="btn btn-sm"
-                            onClick={() => updateStudentStatus(s.id, 'PAUSED' as StudentStatus)}
-                          >
-                            Pausar
-                          </button>
-                        </>
-                      )}
-                      {s.status === 'PAUSED' && (
-                        <button
-                          type="button"
-                          className="btn btn-sm"
-                          onClick={() => updateStudentStatus(s.id, 'ACTIVE')}
-                        >
-                          Reativar
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })
+            )}
           </tbody>
         </table>
       </section>
@@ -198,6 +275,17 @@ export function StudentsView({ controller }: { controller: PlatformController })
             </div>
           </form>
         </div>
+      )}
+      {contractModal && (
+        <NewContractModal
+          student={contractModal.student}
+          initialType={contractModal.initialType}
+          initialCredits={contractModal.initialCredits}
+          initialUnitPrice={contractModal.initialUnitPrice}
+          billingMonth={billingMonth}
+          onCreate={createContract}
+          onClose={() => setContractModal(null)}
+        />
       )}
     </div>
   );

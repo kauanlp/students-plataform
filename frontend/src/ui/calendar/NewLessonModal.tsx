@@ -71,13 +71,19 @@ export function NewLessonModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!studentId || preview.hasHardConflict) return;
+    const rawUrl = meetingUrl.trim();
+    const normalizedMeetingUrl = rawUrl
+      ? /^https?:\/\//i.test(rawUrl)
+        ? rawUrl
+        : `https://${rawUrl}`
+      : undefined;
     setSubmitting(true);
     const created = await onCreate({
       studentId,
       startUtc: targetStartUtc,
       durationMinutes: duration,
       channel,
-      meetingUrl: meetingUrl.trim() || undefined,
+      meetingUrl: normalizedMeetingUrl,
     });
     setSubmitting(false);
     if (created) onClose();
@@ -154,9 +160,9 @@ export function NewLessonModal({
               <label htmlFor="nl-url">Link da aula (opcional)</label>
               <input
                 id="nl-url"
-                type="url"
+                type="text"
                 className="input"
-                placeholder="https://meet.google.com/..."
+                placeholder="https://meet.google.com/... ou meet.google.com/..."
                 value={meetingUrl}
                 onChange={(e) => setMeetingUrl(e.target.value)}
               />

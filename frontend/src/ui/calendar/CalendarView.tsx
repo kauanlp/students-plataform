@@ -27,6 +27,7 @@ import {
 } from '@/domain/models';
 import {
   addDaysToDateKey,
+  addMonthsToDateKey,
   durationMinutesBetween,
   formatDateKeyLabel,
   formatTimeInZone,
@@ -56,6 +57,7 @@ export function CalendarView({ controller }: CalendarViewProps) {
     teacherTimeZone,
     loading,
     savingLessonIds,
+    loadLessonsForRange,
     rescheduleLessonOptimistic,
     scheduleLesson,
     cancelLesson,
@@ -95,6 +97,7 @@ export function CalendarView({ controller }: CalendarViewProps) {
     initialDuration: number;
   } | null>(null);
   const [resizeDraft, setResizeDraft] = useState<{ lessonId: string; duration: number } | null>(null);
+  const resizeDraftRef = useRef<{ lessonId: string; duration: number } | null>(null);
 
   const studentMap = useMemo(() => new Map(students.map((s) => [s.id, s])), [students]);
 
@@ -121,8 +124,18 @@ export function CalendarView({ controller }: CalendarViewProps) {
   );
 
   const navigate = (direction: -1 | 1) => {
-    const delta = viewMode === 'day' ? 1 : viewMode === 'week' ? 7 : 30;
-    setAnchorDateKey((prev) => addDaysToDateKey(prev, delta * direction));
+    setAnchorDateKey((prev) => {
+      const next =
+        viewMode === 'day'
+          ? addDaysToDateKey(prev, direction)
+          : viewMode === 'week'
+            ? addDaysToDateKey(prev, 7 * direction)
+            : addMonthsToDateKey(prev, direction);
+      const fromUtc = `${addDaysToDateKey(next, -35)}T00:00:00Z`;
+      const toUtc = `${addDaysToDateKey(next, 65)}T23:59:59Z`;
+      void loadLessonsForRange(fromUtc, toUtc);
+      return next;
+    });
   };
 
   const evaluateDropSlot = (lesson: Lesson, dateKey: string, hour: number): ConflictPreviewResult => {
@@ -170,32 +183,35 @@ export function CalendarView({ controller }: CalendarViewProps) {
     e.preventDefault();
     const initialDuration = durationMinutesBetween(lesson.scheduledStartUtc, lesson.scheduledEndUtc);
     resizingRef.current = { lesson, startY: e.clientY, initialDuration };
-    setResizeDraft({ lessonId: lesson.id, duration: initialDuration });
+    const initialDraft = { lessonId: lesson.id, duration: initialDuration };
+    resizeDraftRef.current = initialDraft;
+    setResizeDraft(initialDraft);
 
     const onMove = (ev: PointerEvent) => {
       if (!resizingRef.current) return;
       const deltaMinutes = Math.round((ev.clientY - resizingRef.current.startY) / 15) * 15;
       const nextDuration = Math.min(180, Math.max(30, resizingRef.current.initialDuration + deltaMinutes));
-      setResizeDraft({ lessonId: lesson.id, duration: nextDuration });
+      const nextDraft = { lessonId: lesson.id, duration: nextDuration };
+      resizeDraftRef.current = nextDraft;
+      setResizeDraft(nextDraft);
     };
 
-    const onUp = async () => {
+    const onUp = () => {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       const current = resizingRef.current;
+      const draft = resizeDraftRef.current;
       resizingRef.current = null;
-      if (!current) return;
-      setResizeDraft((draft) => {
-        if (draft && draft.duration !== current.initialDuration) {
-          void rescheduleLessonOptimistic({
-            lessonId: current.lesson.id,
-            newStartUtc: current.lesson.scheduledStartUtc,
-            newDurationMinutes: draft.duration,
-            reason: `Ajuste de duração (${draft.duration} min)`,
-          });
-        }
-        return null;
-      });
+      resizeDraftRef.current = null;
+      setResizeDraft(null);
+      if (current && draft && draft.duration !== current.initialDuration) {
+        void rescheduleLessonOptimistic({
+          lessonId: current.lesson.id,
+          newStartUtc: current.lesson.scheduledStartUtc,
+          newDurationMinutes: draft.duration,
+          reason: `Ajuste de duração (${draft.duration} min)`,
+        });
+      }
     };
 
     window.addEventListener('pointermove', onMove);
@@ -516,6 +532,7 @@ export function CalendarView({ controller }: CalendarViewProps) {
 
       {selectedLesson && (
         <LessonDetailDrawer
+          key={selectedLesson.id}
           lesson={selectedLesson}
           student={studentMap.get(selectedLesson.studentId)}
           contracts={contracts}

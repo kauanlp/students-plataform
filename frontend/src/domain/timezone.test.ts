@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   addDaysToDateKey,
+  addMonthsToDateKey,
+  formatLocalDateBr,
   formatTimeInZone,
   getZonedParts,
   startOfWeekDateKey,
@@ -32,5 +34,17 @@ describe('timezone conversions (UTC <-> IANA)', () => {
     expect(startOfWeekDateKey('2026-06-17')).toBe('2026-06-15'); // Wednesday -> Monday
     expect(startOfWeekDateKey('2026-06-21')).toBe('2026-06-15'); // Sunday -> Monday
     expect(addDaysToDateKey('2026-06-30', 1)).toBe('2026-07-01');
+  });
+
+  it('adds calendar months accurately with end-of-month clamping (QA-17)', () => {
+    expect(addMonthsToDateKey('2026-01-31', 1)).toBe('2026-02-28');
+    expect(addMonthsToDateKey('2024-01-31', 1)).toBe('2024-02-29');
+    expect(addMonthsToDateKey('2026-03-15', -1)).toBe('2026-02-15');
+    expect(addMonthsToDateKey('2026-12-10', 1)).toBe('2027-01-10');
+  });
+
+  it('formats YYYY-MM-DD local dates as DD/MM/YYYY (QA-21)', () => {
+    expect(formatLocalDateBr('2026-06-05')).toBe('05/06/2026');
+    expect(formatLocalDateBr('2026-12-31T23:59:00Z')).toBe('31/12/2026');
   });
 });

@@ -8,4 +8,10 @@ interface InvoiceRepository {
     fun findById(id: UUID): Invoice?
     fun findByStudentId(studentId: UUID): List<Invoice>
     fun findByDueDateBetween(from: LocalDate, to: LocalDate): List<Invoice>
+    fun findByFilters(
+        monthStart: LocalDate?,
+        monthEnd: LocalDate?,
+        status: InvoiceStatus?,
+        studentId: UUID?,
+    ): List<Invoice>
 }
