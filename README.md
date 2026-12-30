@@ -88,3 +88,28 @@ O repositório já inclui [`amplify.yml`](./amplify.yml) na raiz:
   - `PLATFORM_STORAGE_PROVIDER=S3`
   - `AWS_REGION=us-east-1`
   - `AWS_S3_BUCKET=my-english-studio-assets`
+
+---
+
+## Governança de Branches (Git Flow Estrito + AWS Amplify)
+
+- **`main` (Produção):** reflete **exclusivamente o que está em produção** (conectada ao ambiente de Produção do AWS Amplify). Nunca recebe commits diretos nem merges diretos de `feature/*` ou `fix/*` — é atualizada somente via `release/vX.Y.Z` ou `hotfix/<incidente>` com tag de versão.
+- **`develop` (Integração / Homologação):** branch ativo de desenvolvimento contínuo (pode ser conectado no AWS Amplify como ambiente *Staging/Preview* em `https://develop.<app-id>.amplifyapp.com`).
+- **`feature/<escopo>`, `fix/<escopo>`, `refactor/<escopo>`:** saem de `develop` e voltam para `develop` via PR / `git merge --no-ff` após CI verde.
+- **`release/vX.Y.Z`:** congela um lote validado de `develop`, passa pela homologação final e é promovida para `main` (com tag `vX.Y.Z`) e sincronizada de volta em `develop`.
+- **`hotfix/<incidente>`:** sai de `main` para correção urgente em produção e é integrada tanto em `main` (nova tag patch) quanto em `develop`.
+
+```bash
+# Dia a dia (sempre a partir de develop — nunca direto na main)
+git checkout develop
+git checkout -b feature/<escopo>
+# ... commits atômicos ...
+git checkout develop && git merge --no-ff feature/<escopo> && git push origin develop
+
+# Promoção formal para Produção (main)
+git checkout -b release/v1.0.0 develop
+git checkout main && git merge --no-ff release/v1.0.0 -m "release: v1.0.0"
+git tag -a v1.0.0 -m "Production release v1.0.0"
+git push origin main --tags
+git checkout develop && git merge --no-ff release/v1.0.0 && git push origin develop
+```
