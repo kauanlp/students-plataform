@@ -65,7 +65,9 @@ export function CalendarView({ controller }: CalendarViewProps) {
   } = controller;
 
   const todayKey = getZonedParts(new Date(), teacherTimeZone).dateKey;
-  const [viewMode, setViewMode] = useState<CalendarViewMode>('week');
+  const [viewMode, setViewMode] = useState<CalendarViewMode>(() =>
+    typeof window !== 'undefined' && window.innerWidth <= 768 ? 'day' : 'week',
+  );
   const [anchorDateKey, setAnchorDateKey] = useState(todayKey);
   const [filters, setFilters] = useState<CalendarFilters>({
     studentId: '',
@@ -221,7 +223,10 @@ export function CalendarView({ controller }: CalendarViewProps) {
   const selectedLesson = lessons.find((l) => l.id === selectedLessonId) ?? null;
   const monthCells = useMemo(() => getMonthGridDateKeys(anchorDateKey), [anchorDateKey]);
 
-  const gridTemplate = `64px repeat(${visibleDays.length}, minmax(145px, 1fr))`;
+  const gridTemplate =
+    visibleDays.length === 1
+      ? '58px minmax(0, 1fr)'
+      : `64px repeat(${visibleDays.length}, minmax(145px, 1fr))`;
 
   return (
     <div className="stack-md">
@@ -334,7 +339,8 @@ export function CalendarView({ controller }: CalendarViewProps) {
             ))}
           </div>
         ) : viewMode === 'month' ? (
-          <div className="month-grid">
+          <div className="calendar-grid-wrapper">
+            <div className="month-grid">
             {['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map((d) => (
               <div key={d} className="calendar-day-header" style={{ background: 'var(--bg-sidebar)', fontWeight: 600 }}>
                 {d}
@@ -373,6 +379,7 @@ export function CalendarView({ controller }: CalendarViewProps) {
                 </div>
               );
             })}
+            </div>
           </div>
         ) : (
           <div className="calendar-grid-wrapper">

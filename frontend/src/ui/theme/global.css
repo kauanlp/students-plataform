@@ -18,6 +18,7 @@ body {
   color: var(--text-primary);
   background: var(--bg-canvas);
   -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
 }
 
 button,
@@ -68,6 +69,18 @@ p {
   position: sticky;
   top: 0;
   height: 100vh;
+}
+
+.sidebar-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mobile-mode-toggle {
+  display: none;
+  padding: 4px 6px;
 }
 
 .brand {
@@ -614,6 +627,7 @@ p {
 .month-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
+  min-width: 640px;
 }
 
 .month-cell {
@@ -707,11 +721,18 @@ p {
 
 .modal {
   width: min(520px, 96vw);
+  max-height: 92dvh;
+  display: flex;
+  flex-direction: column;
   background: var(--bg-elevated);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-lg);
   overflow: hidden;
+}
+
+.modal-body {
+  overflow-y: auto;
 }
 
 .modal-footer {
@@ -791,6 +812,7 @@ p {
 /* Tables */
 .table-wrap {
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .table {
@@ -892,17 +914,195 @@ p {
   .app-shell {
     grid-template-columns: 1fr;
   }
+
   .sidebar {
-    position: static;
+    position: sticky;
+    top: 0;
+    z-index: 30;
     height: auto;
+    padding: 10px 14px;
+    gap: 0;
     border-right: none;
     border-bottom: 1px solid var(--border-subtle);
   }
-  .nav-list {
-    flex-direction: row;
-    overflow-x: auto;
+
+  .sidebar-footer {
+    display: none;
   }
+
+  .mobile-mode-toggle {
+    display: inline-flex;
+  }
+
+  .brand {
+    padding: 2px 0;
+  }
+
+  .brand-mark {
+    width: 30px;
+    height: 30px;
+    font-size: 16px;
+  }
+
+  .brand-title {
+    font-size: 15.5px;
+  }
+
+  .nav-list {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 35;
+    flex-direction: row;
+    justify-content: space-around;
+    align-items: stretch;
+    gap: 2px;
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+    background: var(--bg-surface);
+    border-top: 1px solid var(--border-default);
+    box-shadow: 0 -2px 12px rgba(42, 38, 34, 0.08);
+  }
+
+  .nav-item {
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 2px;
+    padding: 6px 4px;
+    font-size: 10.5px;
+    min-width: 0;
+    text-align: center;
+    border-radius: var(--radius-sm);
+    white-space: nowrap;
+  }
+
+  .topbar {
+    padding: 12px 14px 8px;
+    min-height: auto;
+  }
+
+  .topbar-title h1 {
+    font-size: 20px;
+  }
+
+  .topbar-subtitle {
+    font-size: 12px;
+  }
+
+  .page-content {
+    padding: 12px 12px calc(84px + env(safe-area-inset-bottom));
+    gap: 12px;
+  }
+
+  .card-padded {
+    padding: 12px 14px;
+  }
+
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .kpi-card {
+    padding: 11px 12px;
+  }
+
+  .kpi-value {
+    font-size: 20px;
+  }
+
+  .calendar-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .calendar-toolbar .toolbar-group {
+    justify-content: space-between;
+  }
+
+  .calendar-toolbar .segmented {
+    flex: 1;
+  }
+
+  .calendar-toolbar .segmented button {
+    flex: 1;
+    padding: 6px 8px;
+  }
+
+  .calendar-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 10px 12px;
+  }
+
+  .calendar-filters .select,
+  .calendar-filters .btn {
+    width: 100%;
+  }
+
   .form-grid {
     grid-template-columns: 1fr;
+  }
+
+  .input,
+  .select,
+  .textarea {
+    font-size: 16px;
+    min-height: 40px;
+  }
+
+  .btn {
+    min-height: 38px;
+  }
+
+  .btn-sm {
+    min-height: 34px;
+    white-space: nowrap;
+  }
+
+  .table th,
+  .table td {
+    padding: 9px 10px;
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+
+  .drawer {
+    width: 100vw;
+    border-left: none;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .modal-backdrop {
+    padding: 10px;
+    align-items: flex-end;
+  }
+
+  .modal {
+    width: 100%;
+    max-height: 90dvh;
+    border-radius: var(--radius-lg) var(--radius-lg) var(--radius-md) var(--radius-md);
+  }
+
+  .modal-header,
+  .modal-body,
+  .modal-footer {
+    padding: 12px 16px;
+  }
+
+  .toast-stack {
+    left: 12px;
+    right: 12px;
+    bottom: calc(74px + env(safe-area-inset-bottom));
+    max-width: none;
+  }
+
+  .preview-banner {
+    bottom: calc(72px + env(safe-area-inset-bottom));
+    margin: 0 8px 8px;
   }
 }

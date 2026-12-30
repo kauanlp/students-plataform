@@ -31,12 +31,25 @@ export function App() {
   return (
     <div className="app-shell">
       <aside className="sidebar">
-        <div className="brand">
-          <div className="brand-mark">M</div>
-          <div>
-            <div className="brand-title">My English Studio</div>
-            <div className="brand-subtitle">Gestão de Alunos</div>
+        <div className="sidebar-header-row">
+          <div className="brand">
+            <div className="brand-mark">M</div>
+            <div>
+              <div className="brand-title">My English Studio</div>
+              <div className="brand-subtitle">Gestão de Alunos</div>
+            </div>
           </div>
+
+          <button
+            type="button"
+            className="btn btn-sm mobile-mode-toggle"
+            onClick={() => controller.setApiMode((m) => (m === 'demo' ? 'http' : 'demo'))}
+            aria-label="Alternar fonte de dados"
+          >
+            <span className={`badge ${controller.apiMode === 'http' ? 'badge-scheduled' : 'badge-warning'}`}>
+              {controller.apiMode === 'http' ? 'API Live' : 'Demo'}
+            </span>
+          </button>
         </div>
 
         <nav className="nav-list" aria-label="Navegação principal">
@@ -49,8 +62,8 @@ export function App() {
                 className={`nav-item ${section === item.id ? 'active' : ''}`}
                 onClick={() => setSection(item.id)}
               >
-                <Icon size={17} />
-                <span>{item.label}</span>
+                <Icon size={18} />
+                <span>{item.id === 'portal' ? 'Portal' : item.label}</span>
               </button>
             );
           })}
